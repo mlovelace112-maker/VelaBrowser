@@ -47,7 +47,7 @@ final class FilterLists {
         id: "fanboy-annoyance", title: "Fanboy's Annoyances", detail: "Cookie notices, chat bubbles, newsletter pop-ups",
         urls: [URL(string: "https://easylist.to/easylist/fanboy-annoyance.txt")!,
                URL(string: "https://raw.githubusercontent.com/easylist/easylist/gh-pages/fanboy-annoyance.txt")!],
-        isBundled: false
+        isBundled: true
     )
 
     enum State: Equatable {

@@ -6,4 +6,4 @@ cd "$(dirname "$0")/.."
 OUT="$(mktemp -d)"
 swiftc -O -o "$OUT/filter-list-check" \
   Vela/Privacy/FilterListConverter.swift scripts/filter-list-check/main.swift
-"$OUT/filter-list-check" Vela/FilterLists/easylist.txt Vela/FilterLists/easyprivacy.txt
+"$OUT/filter-list-check" Vela/FilterLists/easylist.txt Vela/FilterLists/easyprivacy.txt Vela/FilterLists/fanboy-annoyance.txt

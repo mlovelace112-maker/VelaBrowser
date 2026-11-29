@@ -100,7 +100,7 @@ struct PrivacySettings: Codable, Equatable {
     /// lists that uBlock Origin and Adblock Plus use.
     var filterListsEnabled = true
     /// Also hide "annoyances": cookie notices, chat bubbles, newsletter pop-ups.
-    var annoyanceListEnabled = false
+    var annoyanceListEnabled = true
     /// Sites where you turned the ad blocker off (the shield stays on).
     var adsAllowedSites: Set<String> = []
 

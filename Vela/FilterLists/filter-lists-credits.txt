@@ -6,7 +6,7 @@ EasyList (ads) and EasyPrivacy (trackers)
   Creative Commons Attribution-ShareAlike 3.0 Unported license:
   https://easylist.to/pages/licence.html
 
-Fanboy's Annoyance List (optional, downloaded when turned on)
+Fanboy's Annoyance List (on by default; can be turned off in Settings)
   by Fanboy and the EasyList authors, same licence.
 
 The copies in this folder are snapshots taken when this version of Vela
