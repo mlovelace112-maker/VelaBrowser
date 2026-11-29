@@ -108,6 +108,8 @@ struct BrowserCommands: Commands {
                 store.spotify.isBarVisible.toggle()
             }
             .velaShortcut("Spotify Player", "s", modifiers: [.command, .option])
+            Button("Spotify Mini Player") { store.toggleMiniPlayer() }
+                .velaShortcut("Spotify Mini Player", "s", modifiers: [.command, .option, .shift])
             Divider()
             Button("Zoom In") { store.selectedTab?.zoomIn() }
                 .velaShortcut("Zoom In", "=")
@@ -179,6 +181,9 @@ struct BrowserCommands: Commands {
                 .velaShortcut("Show Next Tab", "]", modifiers: [.command, .shift])
             Button("Show Previous Tab") { store.selectAdjacentTab(forward: false) }
                 .velaShortcut("Show Previous Tab", "[", modifiers: [.command, .shift])
+            Divider()
+            Button("Search Open Tabs…") { store.isTabSearchVisible.toggle() }
+                .velaShortcut("Search Open Tabs", "f", modifiers: [.command, .option])
             Divider()
             Button("Group Similar Tabs") { store.groupSimilarTabs() }
                 .velaShortcut("Group Similar Tabs", "g", modifiers: [.command, .shift])

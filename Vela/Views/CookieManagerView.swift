@@ -158,12 +158,18 @@ struct PrivacySettingsTab: View {
                     .tint(Nightglass.accent)
                 Button("Manage Cookies and Site Data…") { showCookies = true }
             }
+            Section("Ad blocker") {
+                FilterListSettings()
+            }
+            .toggleStyle(.switch)
+            .tint(Nightglass.accent)
             Section("Ads") {
                 AdControls()
             }
             .toggleStyle(.switch)
             .tint(Nightglass.accent)
             Section("Blocked so far") {
+                LabeledContent("Ads (filter lists)", value: "\(store.adsBlockedTotal)")
                 LabeledContent("Trackers and ads", value: "\(store.trackersBlockedTotal)")
                 LabeledContent("Pop-ups", value: "\(store.popupsBlockedTotal)")
             }

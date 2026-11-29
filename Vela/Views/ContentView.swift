@@ -110,6 +110,21 @@ struct ContentView: View {
             }
         }
         .animation(.easeOut(duration: 0.15), value: store.isCommandBarVisible)
+        // Tab search (⌥⌘F), the same way.
+        .overlay(alignment: .top) {
+            if store.isTabSearchVisible {
+                ZStack(alignment: .top) {
+                    Color.black.opacity(0.3)
+                        .contentShape(Rectangle())
+                        .onTapGesture { store.isTabSearchVisible = false }
+                    TabSearchView()
+                        .padding(.top, 90)
+                }
+                .ignoresSafeArea()
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: store.isTabSearchVisible)
         .animation(Nightglass.spring, value: store.isSidebarVisible)
         .animation(Nightglass.spring, value: store.verticalTabs)
         .animation(Nightglass.spring, value: store.splitPair)
@@ -266,6 +281,16 @@ private struct PageArea: View {
             }
         }
         .animation(Nightglass.spring, value: store.selectedTab?.url)
+        // "Pop Out" on a YouTube video while it plays (PictureInPicture.swift).
+        .overlay(alignment: .bottomTrailing) {
+            if let tab = store.selectedTab, tab.isPlayingAudio, tab.reader == nil,
+               BrowserStore.isYouTubeVideo(tab.url) {
+                PopOutVideoPill()
+                    .padding(16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(Nightglass.spring, value: store.selectedTab?.isPlayingAudio)
         .overlay(alignment: .top) {
             if let answer = store.claude.quickAnswer {
                 QuickAnswerCard(answer: answer)
@@ -275,6 +300,24 @@ private struct PageArea: View {
             }
         }
         .animation(Nightglass.spring, value: store.claude.quickAnswer?.id)
+        // Agent Mode: a glow around the page and a bar with Stop while Claude works.
+        .overlay {
+            if store.claude.isAgentRunning {
+                RoundedRectangle(cornerRadius: 4)
+                    .strokeBorder(Nightglass.claude.opacity(0.7), lineWidth: 2)
+                    .shadow(color: Nightglass.claude.opacity(0.6), radius: 8)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if store.claude.isAgentRunning {
+                AgentStatusBar()
+                    .padding(.bottom, 20)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(Nightglass.spring, value: store.claude.isAgentRunning)
         .overlay {
             if let preview = store.linkPreview {
                 LinkPreviewCard(preview: preview)

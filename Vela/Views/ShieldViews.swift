@@ -20,7 +20,7 @@ struct ShieldButton: View {
 
     var body: some View {
         let isUp = store.shieldsUp(for: tab)
-        let count = tab.trackersFound.count
+        let count = tab.trackersFound.count + tab.adsBlocked
 
         Button { isOpen.toggle() } label: {
             // On: a filled shield with a check, in the theme color (the same
@@ -44,9 +44,9 @@ struct ShieldButton: View {
                 .animation(Nightglass.spring, value: count)
         }
         .buttonStyle(IconButtonStyle())
-        .help(isUp ? "Shield is on: \(count) trackers blocked on this page"
+        .help(isUp ? "Shield is on: \(count) ads and trackers blocked on this page"
               : (store.privacy.blockingLevel == .off ? "Shield is off everywhere (Blocking level: Off)" : "Shield is off for this site"))
-        .accessibilityLabel(isUp ? "Privacy shield, \(count) trackers blocked" : "Privacy shield off")
+        .accessibilityLabel(isUp ? "Privacy shield, \(count) ads and trackers blocked" : "Privacy shield off")
         .popover(isPresented: $isOpen, arrowEdge: .bottom) {
             ShieldPopover(tab: tab)
                 .environment(store)
@@ -106,10 +106,15 @@ struct ShieldPopover: View {
 
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack(spacing: 8) {
-                        StatTile(value: tab.trackersFound.count, label: "Trackers", color: Nightglass.accent)
-                        StatTile(value: tab.popupsBlocked.count, label: "Pop-ups", color: Nightglass.claude)
-                        StatTile(value: store.trackersBlockedTotal, label: "All time", color: Nightglass.spotify)
+                    Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                        GridRow {
+                            StatTile(value: tab.adsBlocked, label: "Ads blocked", color: Nightglass.accent)
+                            StatTile(value: tab.trackersFound.count, label: "Trackers", color: Nightglass.accent)
+                        }
+                        GridRow {
+                            StatTile(value: tab.popupsBlocked.count, label: "Pop-ups", color: Nightglass.claude)
+                            StatTile(value: store.trackersBlockedTotal + store.adsBlockedTotal, label: "All time", color: Nightglass.spotify)
+                        }
                     }
 
                     if !tab.trackersFound.isEmpty {
@@ -135,6 +140,25 @@ struct ShieldPopover: View {
                                 get: { store.scriptLevel(for: tab) },
                                 set: { store.setScriptLevel($0, for: tab) }
                             ))
+                        }
+                    }
+
+                    if tab.url != nil, isUp, store.privacy.filterListsEnabled {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Toggle(isOn: Binding(
+                                get: { store.blocksAds(for: tab) },
+                                set: { _ in store.toggleAdBlocking(for: tab) }
+                            )) {
+                                Label("Block ads on \(site)", systemImage: "rectangle.badge.xmark")
+                                    .font(.system(size: 12.5, weight: .medium))
+                            }
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .tint(Nightglass.accent)
+                            Text("Turn off for sites you want to support, or if a page looks broken. Trackers stay blocked.")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(Nightglass.mutedText)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
 
@@ -417,6 +441,60 @@ struct ScriptSlider: View {
         case .allowAll: Nightglass.accent
         case .blockThirdParty: Nightglass.caution
         case .blockAll: Nightglass.danger
+        }
+    }
+}
+
+/// Settings ▸ Privacy ▸ Ad blocker: the filter lists, when they last
+/// updated, and the optional annoyances list.
+struct FilterListSettings: View {
+    @Environment(BrowserStore.self) private var store
+
+    var body: some View {
+        let lists = store.filterLists
+        Toggle(isOn: store.privacyBinding(\.filterListsEnabled)) {
+            Text("Block ads with EasyList and EasyPrivacy")
+            Text("The community lists uBlock Origin and Adblock Plus use, about 140,000 rules. Blocking happens inside WebKit, before anything downloads.")
+        }
+        Toggle(isOn: store.privacyBinding(\.annoyanceListEnabled)) {
+            Text("Also hide annoyances")
+            Text("Cookie notices, chat bubbles and newsletter pop-ups (Fanboy's Annoyances list). Can hide things some sites need.")
+        }
+        .disabled(!store.privacy.filterListsEnabled)
+        if store.privacy.filterListsEnabled {
+            LabeledContent("Status") {
+                switch lists.state {
+                case .off: Text("Off")
+                case .building:
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text("Preparing lists…")
+                    }
+                case .ready: Text("\(lists.ruleCount.formatted()) rules in use")
+                case .failed(let message): Text(message).foregroundStyle(Nightglass.caution)
+                }
+            }
+            ForEach(FilterLists.sources(for: store.privacy)) { source in
+                LabeledContent(source.title) {
+                    Text(lists.versions[source.id].map { "\(source.detail) · \($0)" } ?? source.detail)
+                        .foregroundStyle(Nightglass.mutedText)
+                }
+            }
+            LabeledContent("Updated") {
+                HStack(spacing: 8) {
+                    Text(lists.lastDownloaded.map { $0.formatted(.relative(presentation: .named)) } ?? "Using the lists that came with Vela")
+                        .foregroundStyle(Nightglass.mutedText)
+                    Button(lists.isDownloading ? "Updating…" : "Update Now") { store.updateFilterListsNow() }
+                        .disabled(lists.isDownloading)
+                }
+            }
+            if let message = lists.downloadMessage {
+                Text(message).font(.system(size: 11.5)).foregroundStyle(Nightglass.caution)
+            }
+            Text("Lists update by themselves every 4 days. Turn the ad blocker off for one site in the shield panel. Lists by the EasyList authors (easylist.to).")
+                .font(.system(size: 11.5))
+                .foregroundStyle(Nightglass.mutedText)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

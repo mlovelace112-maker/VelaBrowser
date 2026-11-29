@@ -43,6 +43,9 @@ final class BrowserStore {
                 old.capturePreview() // still on screen at this moment
             }
             extensions.tabActivated(selectedTab, previous: tabs.first { $0.id == oldValue })
+            if !isStarting {
+                handlePictureInPicture(leaving: tabs.first { $0.id == oldValue }, entering: selectedTab)
+            }
             if let tab = selectedTab {
                 tab.lastActive = Date()
                 if !isStarting { tab.wake() }
@@ -71,6 +74,11 @@ final class BrowserStore {
     private(set) var privacy = PrivacySettings.load()
     private(set) var trackersBlockedTotal = UserDefaults.standard.integer(forKey: "vela.trackersBlockedTotal")
     private(set) var popupsBlockedTotal = UserDefaults.standard.integer(forKey: "vela.popupsBlockedTotal")
+    /// Everything the ad blocker's filter lists have stopped, ever.
+    private(set) var adsBlockedTotal = UserDefaults.standard.integer(forKey: "vela.adsBlockedTotal")
+    @ObservationIgnored private var adsTotalSaveTask: Task<Void, Never>?
+    /// The ad and content blocker: EasyList and EasyPrivacy (FilterLists.swift).
+    let filterLists = FilterLists()
     /// The pop-up shown in the "Pop-up blocked" notice, if any.
     var blockedPopup: BlockedPopup?
     var isCookieManagerVisible = false
@@ -128,6 +136,9 @@ final class BrowserStore {
 
     // Command bar (⌘K) and link previews (hold ⌥ over a link)
     var isCommandBarVisible = false
+    /// Tab search (⌥⌘F) and the in-memory text of open tabs (TabSearch.swift).
+    var isTabSearchVisible = false
+    let tabIndex = TabIndex()
     var linkPreview: LinkPreview?
 
     // Dark mode for every site (SiteTools.swift)
@@ -173,6 +184,10 @@ final class BrowserStore {
 
     // Spotify
     let spotify = SpotifyPlayer()
+    /// The floating Spotify window (View ▸ Spotify Mini Player).
+    let miniPlayer = SpotifyMiniPlayer()
+
+    func toggleMiniPlayer() { miniPlayer.toggle(store: self) }
 
     /// Safari's bookmarks, read live (see SafariBookmarks.swift).
     let safariBookmarks = SafariBookmarks()
@@ -218,11 +233,14 @@ final class BrowserStore {
         play.privacyScore = { [weak self] in self?.privacyScore ?? 0 }
         extensions.store = self
         extensions.start()
+        filterLists.onChange = { [weak self] in self?.applyFilterLists() }
+        filterLists.prepare(for: privacy, exceptDomains: ContentBlocker.signInDomains)
         Task {
             await refreshBlockingRules()
             isStarting = false
             selectedTab?.wake()
         }
+        startFilterListUpdates()
         startTabSleepTimer()
         startActivityClock()
     }
@@ -310,6 +328,8 @@ final class BrowserStore {
     /// Hooks a tab up to the store: history, the shield, downloads and passwords.
     private func connect(_ tab: BrowserTab) {
         tab.settings = { [weak self] in self?.privacy ?? PrivacySettings() }
+        tab.apply(filterLists: filterLists.ruleLists)
+        tab.onAdBlocked = { [weak self] in self?.recordAdBlocked() }
         tab.isFocusBlocked = { [weak self] url in self?.focusBlockedSite(for: url) != nil }
         tab.checkThreat = { [weak self] url in await self?.safeBrowsing.check(url) }
         tab.onOpenInNewTab = { [weak self, weak tab] url in
@@ -319,6 +339,7 @@ final class BrowserStore {
             guard let self, let tab else { return }
             self.recordVisit(tab)
             self.rememberPage(in: tab)
+            self.indexTab(tab)
             self.restoreHighlights(in: tab)
             self.extensions.tabChanged(tab)
             if tab.id == self.selectedTabID {
@@ -398,6 +419,7 @@ final class BrowserStore {
             if recentlyClosed.count > 20 { recentlyClosed.removeFirst() }
         }
         tab.webView.stopLoading()
+        tabIndex.forget(tab.id)
         if splitPair?.contains(tab.id) == true { splitPair = nil }
         tabs.remove(at: index)
         removeEmptyGroups()
@@ -741,6 +763,14 @@ final class BrowserStore {
         if privacy.scriptInputs != old.scriptInputs {
             for tab in tabs { tab.installScripts(for: privacy) }
         }
+        if privacy.filterListsEnabled != old.filterListsEnabled || privacy.annoyanceListEnabled != old.annoyanceListEnabled {
+            filterLists.prepare(for: privacy, exceptDomains: ContentBlocker.signInDomains)
+            if privacy.annoyanceListEnabled && !old.annoyanceListEnabled {
+                Task { await filterLists.updateNow(for: privacy, exceptDomains: ContentBlocker.signInDomains) }
+            }
+        }
+        // The ad blocker may now be on or off for some sites.
+        for tab in tabs { tab.syncFilters(for: tab.webView.url ?? tab.url) }
         if privacy.ruleInputs != old.ruleInputs {
             Task {
                 await refreshBlockingRules()
@@ -748,6 +778,61 @@ final class BrowserStore {
             }
         } else {
             tab?.webView.reload()
+        }
+    }
+
+    /// Hands every tab the ad blocker's newly built lists.
+    private func applyFilterLists() {
+        for tab in tabs { tab.apply(filterLists: filterLists.ruleLists) }
+    }
+
+    /// Checks for newer ad-blocking lists a minute after launch, then every
+    /// 6 hours (they're only downloaded when 4 days old).
+    private func startFilterListUpdates() {
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(60))
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.filterLists.updateIfDue(for: self.privacy, exceptDomains: ContentBlocker.signInDomains)
+                try? await Task.sleep(for: .seconds(6 * 60 * 60))
+            }
+        }
+    }
+
+    /// Settings ▸ Privacy ▸ Update Now.
+    func updateFilterListsNow() {
+        Task { await filterLists.updateNow(for: privacy, exceptDomains: ContentBlocker.signInDomains) }
+    }
+
+    private func recordAdBlocked() {
+        adsBlockedTotal += 1
+        // Saved a few seconds later, not after every single blocked request.
+        guard adsTotalSaveTask == nil else { return }
+        adsTotalSaveTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard let self else { return }
+            UserDefaults.standard.set(self.adsBlockedTotal, forKey: "vela.adsBlockedTotal")
+            self.adsTotalSaveTask = nil
+        }
+    }
+
+    /// Whether the ad blocker is on for this tab's website.
+    func blocksAds(for tab: BrowserTab) -> Bool {
+        privacy.blocksAds(on: tab.url.map(Self.siteName))
+    }
+
+    /// Turns the ad blocker off (or back on) for the tab's website, then reloads.
+    func toggleAdBlocking(for tab: BrowserTab) {
+        guard let url = tab.url else { return }
+        let site = Self.siteName(url)
+        updatePrivacy(reloading: tab) { settings in
+            let entries = settings.adsAllowedEntries(for: site)
+            if entries.isEmpty {
+                settings.adsAllowedSites.insert(site)
+            } else {
+                settings.adsAllowedSites.subtract(entries)
+                if !settings.filterListsEnabled { settings.filterListsEnabled = true }
+            }
         }
     }
 

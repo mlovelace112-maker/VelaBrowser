@@ -34,6 +34,8 @@ final class BrowserTab: Identifiable {
     var trackersFound: [String] = []
     /// Pop-ups the shield stopped on the current page.
     var popupsBlocked: [URL] = []
+    /// Requests the ad blocker's filter lists stopped on the current page.
+    var adsBlocked = 0
     /// The link under the mouse pointer, shown with its safety check at the bottom of the page.
     var hoveredLink: URL?
     /// Set when the link checker stopped a dangerous page from opening.
@@ -74,6 +76,9 @@ final class BrowserTab: Identifiable {
     /// True while a video or song on the page is playing with sound (the
     /// speaker on the tab). See MediaControls.swift.
     var isPlayingAudio = false
+    /// Vela popped this tab's video out when you switched away, so it pops
+    /// it back in when you return (PictureInPicture.swift).
+    @ObservationIgnored var autoPoppedOut = false
     /// Muted with the speaker button on the tab. Stays muted on new pages.
     var isMuted = false
     /// Video and audio speed for this tab (1 = normal).
@@ -101,6 +106,8 @@ final class BrowserTab: Identifiable {
     @ObservationIgnored var onFinishLoading: (@MainActor () -> Void)?
     /// Called when the shield's page script spots a tracker.
     @ObservationIgnored var onTrackerFound: (@MainActor (String) -> Void)?
+    /// Called when the ad blocker's lists stop a request.
+    @ObservationIgnored var onAdBlocked: (@MainActor () -> Void)?
     /// Called when the shield stops a pop-up. The flag is true for a pop-under.
     @ObservationIgnored var onPopupBlocked: (@MainActor (URL?, Bool) -> Void)?
     /// Called when a link or page turns into a file download.
@@ -135,6 +142,13 @@ final class BrowserTab: Identifiable {
 
     private let coordinator: TabCoordinator
     private let contentController: WKUserContentController
+    /// The ad blocker's compiled lists (FilterLists.swift), and the ones
+    /// attached to this tab right now. They're taken off on sites where
+    /// you turned the ad blocker off.
+    @ObservationIgnored private var filterLists: [WKContentRuleList] = []
+    @ObservationIgnored private var attachedFilters: [WKContentRuleList] = []
+    /// Pop-up windows share their opener's rules, so they don't manage their own.
+    @ObservationIgnored private var managesFilters = true
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
 
     init(configuration: WKWebViewConfiguration, isPrivate: Bool = false, ruleList: WKContentRuleList?, privacy: PrivacySettings) {
@@ -183,6 +197,7 @@ final class BrowserTab: Identifiable {
     /// blocking rules, scripts and message mailboxes instead of making its own.
     init(popupConfiguration: WKWebViewConfiguration, isPrivate: Bool, url: URL?) {
         contentController = popupConfiguration.userContentController
+        managesFilters = false
         webView = VelaWebView(frame: .zero, configuration: popupConfiguration)
         webView.allowsBackForwardNavigationGestures = true
         webView.allowsMagnification = true
@@ -213,6 +228,7 @@ final class BrowserTab: Identifiable {
         mediaSearch = nil
         reader = nil
         self.url = url
+        syncFilters(for: url)
         if url.isFileURL {
             // A saved web page from your Mac (opened from Finder).
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
@@ -227,6 +243,27 @@ final class BrowserTab: Identifiable {
     func apply(ruleList: WKContentRuleList?) {
         contentController.removeAllContentRuleLists()
         if let ruleList { contentController.add(ruleList) }
+        attachedFilters = []
+        syncFilters(for: webView.url ?? url)
+    }
+
+    /// Hands this tab the ad blocker's lists (empty when it's off).
+    func apply(filterLists lists: [WKContentRuleList]) {
+        guard managesFilters else { return }
+        filterLists = lists
+        syncFilters(for: webView.url ?? url)
+    }
+
+    /// Puts the ad blocker's lists on this tab, or takes them off, for the
+    /// website it's about to show. Runs before each page loads.
+    func syncFilters(for pageURL: URL?) {
+        guard managesFilters else { return }
+        let site = pageURL.map(BrowserStore.siteName)
+        let wanted = settings().blocksAds(on: site) ? filterLists : []
+        guard wanted.map(\.identifier) != attachedFilters.map(\.identifier) else { return }
+        for list in attachedFilters { contentController.remove(list) }
+        for list in wanted { contentController.add(list) }
+        attachedFilters = wanted
     }
 
     /// (Re)adds Vela's page scripts. New scripts take effect on the next page load.
@@ -453,6 +490,7 @@ final class BrowserTab: Identifiable {
     fileprivate func resetPageStats() {
         trackersFound = []
         popupsBlocked = []
+        adsBlocked = 0
         hoveredLink = nil
         savedLogins = []
         isLoginPickerShown = false
@@ -778,6 +816,8 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
                 }
             }
             tab.linkWarning = nil
+            // The ad blocker: on or off for the site that's about to load.
+            tab.syncFilters(for: url)
         }
         return (.allow, preferences)
     }
@@ -877,6 +917,24 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         } else if let url = tab.url {
             webView.load(URLRequest(url: url))
         }
+    }
+
+    // MARK: Ad blocker count
+
+    /// WebKit tells Safari-style browsers each time a content blocker list
+    /// stops something (it's how Safari's Privacy Report counts). Vela uses
+    /// it to count what the ad blocker's lists stopped on each page.
+    /// (This is a WebKit method without public documentation, so it's
+    /// written defensively: if a future macOS stops calling it, only the
+    /// count stops; blocking itself is unaffected.)
+    @objc(_webView:contentRuleListWithIdentifier:performedAction:forURL:)
+    func contentRuleListPerformedAction(_ webView: WKWebView, identifier: String?, action: NSObject?, url: URL?) {
+        guard let identifier, identifier.hasPrefix("vela.filters."), let action, let tab else { return }
+        let blockedKey = "blockedLoad"
+        guard action.responds(to: NSSelectorFromString(blockedKey)),
+              (action.value(forKey: blockedKey) as? Bool) == true else { return }
+        tab.adsBlocked += 1
+        tab.onAdBlocked?()
     }
 
     // MARK: Messages from page scripts

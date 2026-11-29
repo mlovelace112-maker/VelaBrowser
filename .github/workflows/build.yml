@@ -30,6 +30,9 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
+      - name: Check the ad-blocking lists compile
+        run: scripts/check-filter-lists.sh
+
       - name: Build Vela
         run: CI=1 BUILD_NUMBER=1 scripts/package.sh
 

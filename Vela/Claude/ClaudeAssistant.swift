@@ -59,6 +59,17 @@ final class ClaudeAssistant {
     /// Text to put in the panel's box for you to finish (from the right-click menu).
     var pendingDraft: String?
 
+    /// Agent Mode (AgentTools.swift): Claude carries out tasks on pages,
+    /// clicking and typing step by step. The "Agent" switch in the panel.
+    var isAgentMode = UserDefaults.standard.bool(forKey: "vela.claudeAgentMode") {
+        didSet { UserDefaults.standard.set(isAgentMode, forKey: "vela.claudeAgentMode") }
+    }
+    /// The latest thing Claude did in Agent Mode, shown over the page.
+    private(set) var agentStatus: String?
+    private(set) var agentStepCount = 0
+    /// True while Claude is working on a task in Agent Mode.
+    var isAgentRunning: Bool { isAgentMode && isWorking }
+
     @ObservationIgnored weak var store: BrowserStore?
     /// The conversation in the API's own format, sent with every request.
     @ObservationIgnored private var history: [[String: Any]] = []
@@ -137,6 +148,8 @@ final class ClaudeAssistant {
     private func runConversation() async {
         isWorking = true
         needsParagraphBreak = false
+        agentStatus = nil
+        agentStepCount = 0
         let reply = ChatMessage(role: .assistant, text: "")
         messages.append(reply)
         defer {
@@ -147,7 +160,8 @@ final class ClaudeAssistant {
         }
 
         // A safety limit on how many steps Claude can take for one message.
-        for _ in 0..<15 {
+        // Agent Mode tasks take more steps (look, click, look again…).
+        for _ in 0..<(isAgentMode ? 50 : 15) {
             let response: ClaudeResponse
             do {
                 response = try await ClaudeClient.stream(request()) { [weak self] piece in
@@ -194,9 +208,9 @@ final class ClaudeAssistant {
     private func request() -> ClaudeRequest {
         ClaudeRequest(
             model: model,
-            system: Self.panelPrompt(),
+            system: Self.panelPrompt() + (isAgentMode ? "\n\n" + AgentTools.systemPrompt : ""),
             messages: history,
-            tools: BrowserTools.definitions,
+            tools: BrowserTools.definitions + (isAgentMode ? AgentTools.definitions : []),
             maxTokens: 32_000
         )
     }
@@ -230,6 +244,13 @@ final class ClaudeAssistant {
         messages[index].actions.append(ChatAction(icon: icon, text: text))
     }
 
+    /// A step in Agent Mode: listed in the chat and shown over the page.
+    func addAgentStep(_ icon: String, _ text: String, to id: UUID) {
+        addAction(icon, text, to: id)
+        agentStepCount += 1
+        agentStatus = text
+    }
+
     /// Shows a confirmation card and waits for your answer.
     func confirm(_ title: String, detail: String, allowLabel: String) async -> Bool {
         if Task.isCancelled { return false }
@@ -245,7 +266,13 @@ final class ClaudeAssistant {
         let input = block["input"] as? [String: Any] ?? [:]
         guard let store else { return Self.toolResult(for: block, "The browser isn't available.", isError: true) }
         do {
-            let output = try await BrowserTools.run(name, input: input, store: store, assistant: self, replyID: replyID)
+            let output: String
+            if AgentTools.names.contains(name) {
+                guard isAgentMode else { throw ToolError("Agent Mode is off. Ask the user to turn it on in the Claude panel.") }
+                output = try await AgentTools.run(name, input: input, store: store, assistant: self, replyID: replyID)
+            } else {
+                output = try await BrowserTools.run(name, input: input, store: store, assistant: self, replyID: replyID)
+            }
             return Self.toolResult(for: block, output, isError: false)
         } catch let error as ToolError {
             return Self.toolResult(for: block, error.message, isError: true)

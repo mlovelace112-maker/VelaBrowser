@@ -67,6 +67,7 @@ extension PrivacySettings {
         sites.formUnion(keptSites)
         sites.formUnion(neverSavePasswordSites)
         sites.formUnion(lockdownSites)
+        sites.formUnion(adsAllowedSites)
         return sites.sorted()
     }
 
@@ -82,5 +83,6 @@ extension PrivacySettings {
         keptSites.remove(site)
         neverSavePasswordSites.remove(site)
         lockdownSites.remove(site)
+        adsAllowedSites.remove(site)
     }
 }
