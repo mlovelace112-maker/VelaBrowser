@@ -43,6 +43,9 @@ final class BrowserStore {
                 old.capturePreview() // still on screen at this moment
             }
             extensions.tabActivated(selectedTab, previous: tabs.first { $0.id == oldValue })
+            if !isStarting {
+                handlePictureInPicture(leaving: tabs.first { $0.id == oldValue }, entering: selectedTab)
+            }
             if let tab = selectedTab {
                 tab.lastActive = Date()
                 if !isStarting { tab.wake() }
@@ -181,6 +184,10 @@ final class BrowserStore {
 
     // Spotify
     let spotify = SpotifyPlayer()
+    /// The floating Spotify window (View ▸ Spotify Mini Player).
+    let miniPlayer = SpotifyMiniPlayer()
+
+    func toggleMiniPlayer() { miniPlayer.toggle(store: self) }
 
     /// Safari's bookmarks, read live (see SafariBookmarks.swift).
     let safariBookmarks = SafariBookmarks()

@@ -191,6 +191,7 @@ struct PermissionBanner: View {
 /// Settings ▸ General ▸ Tabs: session restore and tab sleeping.
 struct TabsSettingsSection: View {
     @Environment(BrowserStore.self) private var store
+    @State private var autoPiP = BrowserStore.autoPictureInPicture
 
     var body: some View {
         @Bindable var store = store
@@ -211,6 +212,13 @@ struct TabsSettingsSection: View {
                 Text("Frees memory and battery. Pinned tabs and tabs playing sound or using the camera stay awake.")
             }
             TabArchiveSetting()
+            Toggle(isOn: Binding(
+                get: { autoPiP },
+                set: { autoPiP = $0; BrowserStore.autoPictureInPicture = $0 }
+            )) {
+                Text("Pop out playing videos when I switch tabs")
+                Text("The video keeps playing in a small window on top, and goes back when you return to its tab.")
+            }
             if store.sleepingTabCount > 0 {
                 LabeledContent("Sleeping now", value: "\(store.sleepingTabCount) tabs")
             }

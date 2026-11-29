@@ -127,6 +127,9 @@ struct SpotifyBar: View {
                     .lineLimit(1)
                     .frame(maxWidth: 120, alignment: .trailing)
             }
+            Button { store.toggleMiniPlayer() } label: { Image(systemName: "pip.enter") }
+                .buttonStyle(IconButtonStyle(size: 30))
+                .help("Mini player that floats on top (⌥⇧⌘S)")
             Button { isLibraryOpen.toggle() } label: { Image(systemName: "music.note.list") }
                 .buttonStyle(IconButtonStyle(size: 30))
                 .help("Your Library and Search")
@@ -419,6 +422,7 @@ private struct EngineHost: NSViewRepresentable {
 struct SpotifySettingsTab: View {
     @Environment(BrowserStore.self) private var store
     @State private var clientIDDraft = ""
+    @State private var miniOverApps = SpotifyMiniPlayer.floatsOverOtherApps
 
     var body: some View {
         @Bindable var spotify = store.spotify
@@ -472,6 +476,23 @@ struct SpotifySettingsTab: View {
                         .foregroundStyle(Nightglass.caution)
                 }
                 Toggle("Show the player bar", isOn: $spotify.isBarVisible)
+            }
+
+            Section {
+                Toggle(isOn: Binding(
+                    get: { miniOverApps },
+                    set: { miniOverApps = $0; SpotifyMiniPlayer.floatsOverOtherApps = $0 }
+                )) {
+                    Text("Keep the mini player above other apps")
+                    Text("Off: it floats only over Vela and hides when you switch apps.")
+                }
+                Button("Show Mini Player") { store.miniPlayer.show(store: store) }
+            } header: {
+                Text("Mini player")
+            } footer: {
+                Text("A small window with the song and controls that stays on top. View ▸ Spotify Mini Player, or ⌥⇧⌘S.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Nightglass.mutedText)
             }
         }
         .formStyle(.grouped)

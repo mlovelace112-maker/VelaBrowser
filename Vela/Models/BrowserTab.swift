@@ -76,6 +76,9 @@ final class BrowserTab: Identifiable {
     /// True while a video or song on the page is playing with sound (the
     /// speaker on the tab). See MediaControls.swift.
     var isPlayingAudio = false
+    /// Vela popped this tab's video out when you switched away, so it pops
+    /// it back in when you return (PictureInPicture.swift).
+    @ObservationIgnored var autoPoppedOut = false
     /// Muted with the speaker button on the tab. Stays muted on new pages.
     var isMuted = false
     /// Video and audio speed for this tab (1 = normal).

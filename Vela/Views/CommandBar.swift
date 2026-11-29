@@ -326,6 +326,7 @@ enum CommandSearch {
                 command("Focus Until I Turn It Off", "leaf", "distraction block youtube") { store.startFocus(minutes: nil) },
             ]
         }
+        list.append(command("Spotify Mini Player", "pip.enter", "music floating song") { store.toggleMiniPlayer() })
         if !store.archivedTabs.isEmpty {
             list.append(command("Show Archived Tabs", "archivebox", "tidy") {
                 store.showNotice("Archived tabs are in the Tabs menu, or type their name here")

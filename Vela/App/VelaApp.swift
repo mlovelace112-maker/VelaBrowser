@@ -108,6 +108,8 @@ struct BrowserCommands: Commands {
                 store.spotify.isBarVisible.toggle()
             }
             .velaShortcut("Spotify Player", "s", modifiers: [.command, .option])
+            Button("Spotify Mini Player") { store.toggleMiniPlayer() }
+                .velaShortcut("Spotify Mini Player", "s", modifiers: [.command, .option, .shift])
             Divider()
             Button("Zoom In") { store.selectedTab?.zoomIn() }
                 .velaShortcut("Zoom In", "=")

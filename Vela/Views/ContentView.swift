@@ -281,6 +281,16 @@ private struct PageArea: View {
             }
         }
         .animation(Nightglass.spring, value: store.selectedTab?.url)
+        // "Pop Out" on a YouTube video while it plays (PictureInPicture.swift).
+        .overlay(alignment: .bottomTrailing) {
+            if let tab = store.selectedTab, tab.isPlayingAudio, tab.reader == nil,
+               BrowserStore.isYouTubeVideo(tab.url) {
+                PopOutVideoPill()
+                    .padding(16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(Nightglass.spring, value: store.selectedTab?.isPlayingAudio)
         .overlay(alignment: .top) {
             if let answer = store.claude.quickAnswer {
                 QuickAnswerCard(answer: answer)
