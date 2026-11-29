@@ -300,6 +300,24 @@ private struct PageArea: View {
             }
         }
         .animation(Nightglass.spring, value: store.claude.quickAnswer?.id)
+        // Agent Mode: a glow around the page and a bar with Stop while Claude works.
+        .overlay {
+            if store.claude.isAgentRunning {
+                RoundedRectangle(cornerRadius: 4)
+                    .strokeBorder(Nightglass.claude.opacity(0.7), lineWidth: 2)
+                    .shadow(color: Nightglass.claude.opacity(0.6), radius: 8)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if store.claude.isAgentRunning {
+                AgentStatusBar()
+                    .padding(.bottom, 20)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(Nightglass.spring, value: store.claude.isAgentRunning)
         .overlay {
             if let preview = store.linkPreview {
                 LinkPreviewCard(preview: preview)

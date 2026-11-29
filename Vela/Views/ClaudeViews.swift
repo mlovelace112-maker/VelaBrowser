@@ -83,6 +83,7 @@ struct ClaudePanel: View {
             .fixedSize()
             .help("Choose a model. Switching starts a new chat.")
             Spacer()
+            AgentSwitch()
             Button { claude.newChat() } label: { Image(systemName: "square.and.pencil") }
                 .buttonStyle(IconButtonStyle(size: 26))
                 .disabled(claude.messages.isEmpty)
@@ -100,7 +101,11 @@ struct ClaudePanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if claude.messages.isEmpty {
-                        EmptyChat { store.askClaudeInPanel($0) }
+                        if claude.isAgentMode {
+                            AgentEmptyChat { store.askClaudeInPanel($0) }
+                        } else {
+                            EmptyChat { store.askClaudeInPanel($0) }
+                        }
                     }
                     ForEach(claude.messages) { message in
                         ChatBubble(message: message)
@@ -122,7 +127,7 @@ struct ClaudePanel: View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
 
         return HStack(alignment: .bottom, spacing: 8) {
-            TextField("Ask Claude, or tell it what to do…", text: $draft, axis: .vertical)
+            TextField(claude.isAgentMode ? "Give Claude a task to do on the page…" : "Ask Claude, or tell it what to do…", text: $draft, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13.5))
                 .lineLimit(1...6)
@@ -571,5 +576,109 @@ struct ClaudeSettingsTab: View {
         }
         .formStyle(.grouped)
         .tint(Nightglass.accent)
+    }
+}
+
+// MARK: - Agent Mode
+
+/// The "Agent" switch in the panel header: lets Claude click and type on
+/// pages to carry out tasks (AgentTools.swift).
+private struct AgentSwitch: View {
+    @Environment(BrowserStore.self) private var store
+
+    var body: some View {
+        let claude = store.claude
+        Button {
+            withAnimation(Nightglass.spring) { claude.isAgentMode.toggle() }
+        } label: {
+            Label("Agent", systemImage: claude.isAgentMode ? "cursorarrow.motionlines" : "cursorarrow")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(claude.isAgentMode ? Color(hex: 0x0B0B12) : Nightglass.secondaryText)
+                .padding(.horizontal, 9)
+                .frame(height: 24)
+                .background(Capsule().fill(claude.isAgentMode ? Nightglass.claude : Color.white.opacity(0.08)))
+        }
+        .buttonStyle(.plain)
+        .disabled(claude.isWorking)
+        .help(claude.isAgentMode
+              ? "Agent Mode is on: Claude can click and type on pages. It asks before sending, buying or deleting anything."
+              : "Turn on Agent Mode: Claude carries out tasks on pages for you, step by step.")
+    }
+}
+
+private struct AgentEmptyChat: View {
+    let ask: (String) -> Void
+
+    private static let suggestions = [
+        ("magnifyingglass", "Search this site for the cheapest option"),
+        ("list.bullet.rectangle", "Fill in this form with my details"),
+        ("gearshape", "Find the setting to turn off email notifications"),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Agent Mode", systemImage: "cursorarrow.motionlines")
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .foregroundStyle(Nightglass.claude)
+            Text("Tell me a task and I'll do it on the page: clicking, typing, picking from menus. You'll see every step, and you can stop me any time.")
+                .font(.system(size: 12.5))
+                .foregroundStyle(Nightglass.mutedText)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 5) {
+                Label("I ask before sending, buying, posting or deleting", systemImage: "hand.raised")
+                Label("I stay out of sign-in pages, private tabs and banking tabs", systemImage: "lock")
+            }
+            .font(.system(size: 11.5))
+            .foregroundStyle(Nightglass.secondaryText)
+            ForEach(Self.suggestions, id: \.1) { item in
+                SuggestionButton(icon: item.0, text: item.1) { ask(item.1) }
+            }
+        }
+        .padding(.top, 8)
+    }
+}
+
+/// Over the page while Claude works in Agent Mode: what it just did, how
+/// many steps so far, and Stop.
+struct AgentStatusBar: View {
+    @Environment(BrowserStore.self) private var store
+
+    var body: some View {
+        let claude = store.claude
+        HStack(spacing: 10) {
+            Image(systemName: "sparkle")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Nightglass.claude)
+                .symbolEffect(.pulse, isActive: claude.confirmation == nil)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(claude.confirmation != nil ? "Claude is waiting for your OK" : "Claude is working on this page")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Nightglass.text)
+                Text(claude.agentStatus.map { "Step \(claude.agentStepCount): \($0)" } ?? "Getting started…")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Nightglass.mutedText)
+                    .lineLimit(1)
+                    .contentTransition(.opacity)
+            }
+            .frame(maxWidth: 320, alignment: .leading)
+            Button {
+                claude.stop()
+            } label: {
+                Label("Stop", systemImage: "stop.fill")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .padding(.horizontal, 10)
+                    .frame(height: 26)
+                    .background(Capsule().fill(Nightglass.danger.opacity(0.85)))
+                    .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+            .help("Stop Claude")
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .glassPanel(cornerRadius: 16)
+        .shadow(color: .black.opacity(0.4), radius: 14, y: 6)
+        .animation(.easeOut(duration: 0.2), value: claude.agentStatus)
     }
 }

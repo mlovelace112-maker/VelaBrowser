@@ -327,6 +327,10 @@ enum CommandSearch {
             ]
         }
         list.append(command("Spotify Mini Player", "pip.enter", "music floating song") { store.toggleMiniPlayer() })
+        list.append(command(store.claude.isAgentMode ? "Turn Off Claude Agent Mode" : "Claude Agent Mode", "cursorarrow.motionlines", "claude agent task automate fill form click") {
+            if !store.claude.isWorking { store.claude.isAgentMode.toggle() }
+            if store.claude.isAgentMode { store.isClaudePanelVisible = true }
+        })
         if !store.archivedTabs.isEmpty {
             list.append(command("Show Archived Tabs", "archivebox", "tidy") {
                 store.showNotice("Archived tabs are in the Tabs menu, or type their name here")

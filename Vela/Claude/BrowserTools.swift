@@ -122,7 +122,9 @@ enum BrowserTools {
             // Asks first when a web page could be steering Claude, and for
             // addresses on your own Mac or home network (routers, printers).
             let isLocal = HTTPSOnly.isLocal(url.host() ?? "")
-            if assistant.hasReadWebContent || isLocal {
+            // In Agent Mode, moving around the same website doesn't ask each time.
+            let staysOnSite = assistant.isAgentMode && store.selectedTab?.url.map { sameSite($0, url) } == true
+            if (assistant.hasReadWebContent && !staysOnSite) || isLocal {
                 let address = url.absoluteString
                 let allowed = await assistant.confirm(
                     "Open \(BrowserStore.siteName(url))?",
@@ -235,12 +237,25 @@ enum BrowserTools {
 
     // MARK: - Helpers
 
+    /// True when two addresses are on the same website ("shop.example.com"
+    /// and "www.example.com"), counting "example.co.uk" as one site.
+    static func sameSite(_ a: URL, _ b: URL) -> Bool {
+        func site(_ url: URL) -> String {
+            let labels = (url.host() ?? "").lowercased().split(separator: ".")
+            guard labels.count > 2 else { return labels.joined(separator: ".") }
+            let tld = labels[labels.count - 1], second = labels[labels.count - 2]
+            let keep = tld.count == 2 && second.count <= 3 ? 3 : 2
+            return labels.suffix(keep).joined(separator: ".")
+        }
+        return a.scheme == b.scheme && !site(a).isEmpty && site(a) == site(b)
+    }
+
     /// A short, stable id for a tab, like "3f9a2c".
     static func shortID(_ tab: BrowserTab) -> String {
         String(tab.id.uuidString.prefix(6)).lowercased()
     }
 
-    private static func label(for tab: BrowserTab) -> String {
+    static func label(for tab: BrowserTab) -> String {
         tab.isPrivate ? "Private tab" : tab.title
     }
 
@@ -270,7 +285,7 @@ enum BrowserTools {
         return text
     }
 
-    private static func targetTab(from input: [String: Any], _ store: BrowserStore) throws -> BrowserTab {
+    static func targetTab(from input: [String: Any], _ store: BrowserStore) throws -> BrowserTab {
         if let id = try optionalString(input, "tab_id") {
             return try resolve(id, store)
         }
@@ -292,7 +307,7 @@ enum BrowserTools {
     }
 
     /// Private tabs and the New Tab page are off limits for reading and clicking.
-    private static func readableURL(of tab: BrowserTab) throws -> URL {
+    static func readableURL(of tab: BrowserTab) throws -> URL {
         guard !tab.isPrivate else {
             throw ToolError("That's a private tab. Vela doesn't share private tabs with Claude.")
         }
@@ -304,7 +319,7 @@ enum BrowserTools {
     /// can't read it or click on it. This protects your login from being
     /// read, and stops a malicious page from tricking Claude into typing
     /// or submitting something there.
-    private static func ensureNotSensitive(_ tab: BrowserTab) async throws {
+    static func ensureNotSensitive(_ tab: BrowserTab) async throws {
         // A sleeping tab has no page loaded yet: wake it first.
         if tab.isAsleep {
             tab.wake()
@@ -320,7 +335,7 @@ enum BrowserTools {
     }
 
     /// Waits (up to 10 seconds) for a tab to finish loading.
-    private static func waitForLoad(_ tab: BrowserTab) async {
+    static func waitForLoad(_ tab: BrowserTab) async {
         try? await Task.sleep(for: .milliseconds(300))
         let deadline = Date().addingTimeInterval(10)
         while tab.isLoading, Date() < deadline, !Task.isCancelled {
@@ -330,7 +345,7 @@ enum BrowserTools {
 
     /// Runs JavaScript in Vela's private script world, where the page's own
     /// code can't see or interfere with it.
-    private static func runScript(_ body: String, in tab: BrowserTab, arguments: [String: Any]) async throws -> Any? {
+    static func runScript(_ body: String, in tab: BrowserTab, arguments: [String: Any]) async throws -> Any? {
         try await withCheckedThrowingContinuation { continuation in
             tab.webView.callAsyncJavaScript(body, arguments: arguments, in: nil, in: .defaultClient) { result in
                 switch result {
@@ -343,13 +358,13 @@ enum BrowserTools {
 
     // MARK: Checking Claude's input
 
-    private static func optionalString(_ input: [String: Any], _ key: String) throws -> String? {
+    static func optionalString(_ input: [String: Any], _ key: String) throws -> String? {
         guard let value = input[key], !(value is NSNull) else { return nil }
         guard let text = value as? String else { throw ToolError("\(key) must be a string.") }
         return text
     }
 
-    private static func requiredString(_ input: [String: Any], _ key: String) throws -> String {
+    static func requiredString(_ input: [String: Any], _ key: String) throws -> String {
         guard let text = try optionalString(input, key),
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ToolError("\(key) is required.")
@@ -357,7 +372,7 @@ enum BrowserTools {
         return text
     }
 
-    private static func optionalBool(_ input: [String: Any], _ key: String) throws -> Bool? {
+    static func optionalBool(_ input: [String: Any], _ key: String) throws -> Bool? {
         guard let value = input[key], !(value is NSNull) else { return nil }
         guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else {
             throw ToolError("\(key) must be true or false.")
