@@ -295,6 +295,11 @@ enum CommandSearch {
             command("Weekly Report", "chart.bar", "activity time online stats screen time") { store.isActivityReportVisible = true },
             command("Show Bookmarks", "book") { store.showSidebar(.bookmarks) },
             command("Show Reading List", "eyeglasses", "read later") { store.showSidebar(.readingList) },
+            command("Follow This Site", "dot.radiowaves.up.forward", "rss atom feed subscribe blog news") { store.followCurrentSite() },
+            command("Following", "dot.radiowaves.up.forward", "rss feeds new posts digest reader") { FollowedSites.shared.isSheetVisible = true },
+            command("Track This Price", "tag", "price drop alert shopping deal") { store.trackCurrentPrice() },
+            command("Price Tracker", "tag", "price history shopping deals") { PriceTracker.shared.isSheetVisible = true },
+            command("Show Downloads", "arrow.down.circle", "files downloaded hub clean up") { DownloadHistory.shared.isHubVisible = true },
             command("Boost This Site", "wand.and.stars", "custom style css font colors hide element") { store.editBoostForCurrentSite() },
             command("Highlights & Notes", "highlighter", "annotations marked passages") { store.isHighlightsVisible = true },
             command("Keyboard Shortcuts", "keyboard", "keys customize hotkeys") {

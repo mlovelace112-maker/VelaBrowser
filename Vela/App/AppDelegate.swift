@@ -19,6 +19,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let icon = NSImage(named: "VelaIcon") {
             NSApp.applicationIconImage = icon
         }
+        // Downloads hub clean-up (off unless you pick a number of days), now and daily.
+        DownloadHistory.shared.cleanUp()
+        Timer.scheduledTimer(withTimeInterval: 86_400, repeats: true) { _ in
+            Task { @MainActor in DownloadHistory.shared.cleanUp() }
+        }
+        // New posts on sites you follow, and prices you track.
+        FollowedSites.shared.startChecking()
+        PriceTracker.shared.startChecking(store: store)
         // Start looking for new versions of Vela (see Updater.swift).
         Updater.shared.start()
         // Clicking a watched-page notification opens that page.
@@ -36,6 +44,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls { store.openExternal(url) }
         NSApp.activate()
+    }
+
+    /// Handoff: a page you were reading in Safari on your iPhone or iPad.
+    func application(_ application: NSApplication, willContinueUserActivityWithType userActivityType: String) -> Bool {
+        Handoff.canContinue(userActivityType)
+    }
+
+    func application(_ application: NSApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        Handoff.continueActivity(userActivity, in: store)
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {

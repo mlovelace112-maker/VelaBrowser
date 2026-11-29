@@ -14,6 +14,30 @@ struct NewFeatureSheets: View {
             )) { item in
                 SiteBoostSheet(site: item.id).environment(store)
             }
+            .background {
+                Color.clear.sheet(isPresented: Binding(
+                    get: { DownloadHistory.shared.isHubVisible },
+                    set: { DownloadHistory.shared.isHubVisible = $0 }
+                )) {
+                    DownloadsHubView()
+                }
+            }
+            .background {
+                Color.clear.sheet(isPresented: Binding(
+                    get: { FollowedSites.shared.isSheetVisible },
+                    set: { FollowedSites.shared.isSheetVisible = $0 }
+                )) {
+                    FollowingView().environment(store)
+                }
+            }
+            .background {
+                Color.clear.sheet(isPresented: Binding(
+                    get: { PriceTracker.shared.isSheetVisible },
+                    set: { PriceTracker.shared.isSheetVisible = $0 }
+                )) {
+                    PriceTrackerView().environment(store)
+                }
+            }
     }
 }
 

@@ -266,6 +266,10 @@ struct DownloadsPopover: View {
             HStack {
                 Text("Downloads").font(.system(size: 15, weight: .semibold))
                 Spacer()
+                Button("Show All") { DownloadHistory.shared.isHubVisible = true }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Nightglass.accent)
                 Button("Clear") { manager.clearFinished() }
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .medium))
