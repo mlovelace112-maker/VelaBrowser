@@ -180,6 +180,9 @@ struct BrowserCommands: Commands {
             Button("Show Previous Tab") { store.selectAdjacentTab(forward: false) }
                 .velaShortcut("Show Previous Tab", "[", modifiers: [.command, .shift])
             Divider()
+            Button("Search Open Tabs…") { store.isTabSearchVisible.toggle() }
+                .velaShortcut("Search Open Tabs", "f", modifiers: [.command, .option])
+            Divider()
             Button("Group Similar Tabs") { store.groupSimilarTabs() }
                 .velaShortcut("Group Similar Tabs", "g", modifiers: [.command, .shift])
             Button("Pin Tab") {

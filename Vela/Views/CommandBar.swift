@@ -196,8 +196,13 @@ enum CommandSearch {
             })
         }
 
-        let tabs = ranked(store.tabs.filter { $0.url != nil }, words) { [$0.title, $0.url?.absoluteString ?? ""] }
-        add(tabs.map { tabItem($0, store: store) }, limit: 4)
+        // Open tabs, including ones whose page text matches (tab search).
+        let tabMatches = TabSearch.matches(query, in: store, limit: 5).filter { $0.tab.url != nil }
+        add(tabMatches.map { match in
+            var item = tabItem(match.tab, store: store)
+            if let snippet = match.snippet, !snippet.isEmpty { item.subtitle = snippet }
+            return item
+        }, limit: 5)
 
         let commandList = ranked(commands(store), words) { [$0.title, $0.subtitle] }
         add(commandList, limit: 4)
@@ -280,6 +285,7 @@ enum CommandSearch {
             command("New Private Tab", "eyeglasses", "incognito") { store.newTab(isPrivate: true) },
             command("Reopen Closed Tab", "arrow.uturn.backward", "undo close") { store.reopenClosedTab() },
             command("Show Claude", "sparkle", "chat ai assistant") { store.isClaudePanelVisible = true },
+            command("Search Open Tabs", "rectangle.and.text.magnifyingglass", "find tab page text") { store.isTabSearchVisible = true },
             command("Talk to Claude", "mic", "voice speak dictate") { store.talkToClaude() },
             command("Compare Tabs", "tablecells", "claude side by side versus products") { store.showCompareTabs() },
             command("Watched Pages", "eye", "watch monitor price changes alert") { store.isWatchSheetVisible = true },

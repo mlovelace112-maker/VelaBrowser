@@ -110,6 +110,21 @@ struct ContentView: View {
             }
         }
         .animation(.easeOut(duration: 0.15), value: store.isCommandBarVisible)
+        // Tab search (⌥⌘F), the same way.
+        .overlay(alignment: .top) {
+            if store.isTabSearchVisible {
+                ZStack(alignment: .top) {
+                    Color.black.opacity(0.3)
+                        .contentShape(Rectangle())
+                        .onTapGesture { store.isTabSearchVisible = false }
+                    TabSearchView()
+                        .padding(.top, 90)
+                }
+                .ignoresSafeArea()
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: store.isTabSearchVisible)
         .animation(Nightglass.spring, value: store.isSidebarVisible)
         .animation(Nightglass.spring, value: store.verticalTabs)
         .animation(Nightglass.spring, value: store.splitPair)

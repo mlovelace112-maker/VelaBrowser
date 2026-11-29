@@ -133,6 +133,9 @@ final class BrowserStore {
 
     // Command bar (⌘K) and link previews (hold ⌥ over a link)
     var isCommandBarVisible = false
+    /// Tab search (⌥⌘F) and the in-memory text of open tabs (TabSearch.swift).
+    var isTabSearchVisible = false
+    let tabIndex = TabIndex()
     var linkPreview: LinkPreview?
 
     // Dark mode for every site (SiteTools.swift)
@@ -329,6 +332,7 @@ final class BrowserStore {
             guard let self, let tab else { return }
             self.recordVisit(tab)
             self.rememberPage(in: tab)
+            self.indexTab(tab)
             self.restoreHighlights(in: tab)
             self.extensions.tabChanged(tab)
             if tab.id == self.selectedTabID {
@@ -408,6 +412,7 @@ final class BrowserStore {
             if recentlyClosed.count > 20 { recentlyClosed.removeFirst() }
         }
         tab.webView.stopLoading()
+        tabIndex.forget(tab.id)
         if splitPair?.contains(tab.id) == true { splitPair = nil }
         tabs.remove(at: index)
         removeEmptyGroups()
