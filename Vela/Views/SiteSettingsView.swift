@@ -212,6 +212,7 @@ struct TabsSettingsSection: View {
                 Text("Frees memory and battery. Pinned tabs and tabs playing sound or using the camera stay awake.")
             }
             TabArchiveSetting()
+            QuickWindowSetting()
             Toggle(isOn: Binding(
                 get: { autoPiP },
                 set: { autoPiP = $0; BrowserStore.autoPictureInPicture = $0 }

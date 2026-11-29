@@ -363,5 +363,6 @@ struct ExtraSheets: View {
                     SaveWorkspaceSheet().environment(store)
                 }
             }
+            .background { NewFeatureSheets() }
     }
 }

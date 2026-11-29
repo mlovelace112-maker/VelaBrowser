@@ -50,6 +50,7 @@ final class BrowserStore {
                 tab.lastActive = Date()
                 if !isStarting { tab.wake() }
             }
+            Handoff.shared.update(for: selectedTab)
         }
     }
     /// True until the blocking rules are ready at launch, so restored tabs
@@ -326,7 +327,7 @@ final class BrowserStore {
     }
 
     /// Hooks a tab up to the store: history, the shield, downloads and passwords.
-    private func connect(_ tab: BrowserTab) {
+    func connect(_ tab: BrowserTab) {
         tab.settings = { [weak self] in self?.privacy ?? PrivacySettings() }
         tab.apply(filterLists: filterLists.ruleLists)
         tab.onAdBlocked = { [weak self] in self?.recordAdBlocked() }
@@ -342,6 +343,7 @@ final class BrowserStore {
             self.indexTab(tab)
             self.restoreHighlights(in: tab)
             self.extensions.tabChanged(tab)
+            if tab.id == self.selectedTabID { Handoff.shared.update(for: tab) }
             if tab.id == self.selectedTabID {
                 Task {
                     try? await Task.sleep(for: .seconds(1))
@@ -364,7 +366,7 @@ final class BrowserStore {
             if let tab { self?.recordBlockedPopup(url, isPopUnder: isPopUnder, in: tab) }
         }
         tab.onDownload = { [weak self, weak tab] download in
-            self?.downloadManager.track(download, pageURL: tab?.url)
+            self?.downloadManager.track(download, pageURL: tab?.url, isPrivate: tab?.isPrivate ?? false)
         }
         tab.onLoginFormFound = { [weak self, weak tab] host in
             guard let tab, let self else { return }
@@ -660,6 +662,11 @@ final class BrowserStore {
     func openExternal(_ url: URL) {
         let scheme = url.scheme?.lowercased() ?? ""
         guard ["http", "https", "file"].contains(scheme) else { return }
+        // Links from other apps open in a small quick window (QuickWindow.swift).
+        if QuickWindows.isEnabled, scheme != "file", !tabs.isEmpty {
+            QuickWindows.shared.open(url, store: self)
+            return
+        }
         if let tab = selectedTab, tab.url == nil, tab.mediaSearch == nil {
             tab.load(url)
         } else {

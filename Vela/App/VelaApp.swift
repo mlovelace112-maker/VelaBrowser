@@ -166,6 +166,13 @@ struct BrowserCommands: Commands {
             .velaShortcut("Add Bookmark", "d")
             Button("Bookmark All Tabs") { store.addBookmarksForAllTabs() }
             Divider()
+            Button("Follow This Site") { store.followCurrentSite() }
+                .disabled(store.selectedTab?.url == nil || store.selectedTab?.isPrivate == true)
+            Button(FollowedSites.shared.totalUnread > 0 ? "Following (\(FollowedSites.shared.totalUnread) new)" : "Following") {
+                FollowedSites.shared.isSheetVisible = true
+            }
+            .velaShortcut("Following", "u", modifiers: [.command, .shift])
+            Divider()
             Button("Highlights & Notes") { store.isHighlightsVisible = true }
                 .velaShortcut("Highlights & Notes", "h", modifiers: [.command, .shift])
         }
@@ -266,6 +273,14 @@ struct SiteToolsMenu: View {
             set: { _ in if let tab = store.selectedTab { store.toggleDarkMode(for: tab) } }
         ))
         .disabled(!store.darkModeEverywhere || store.selectedTab?.url == nil)
+        Button("Show Downloads") { DownloadHistory.shared.isHubVisible = true }
+            .velaShortcut("Show Downloads", "l", modifiers: [.command, .option])
+        Button("Track This Price") { store.trackCurrentPrice() }
+            .disabled(store.selectedTab?.url == nil || store.selectedTab?.isPrivate == true)
+        Button("Price Tracker") { PriceTracker.shared.isSheetVisible = true }
+        Button("Boost This Site…") { store.editBoostForCurrentSite() }
+            .velaShortcut("Boost This Site", "b", modifiers: [.command, .control])
+            .disabled(store.selectedTab?.url == nil || store.selectedTab?.isPrivate == true)
         Button(store.isWebPanelVisible ? "Hide Web Panels" : "Show Web Panels") { store.toggleWebPanels() }
             .velaShortcut("Web Panels", "p", modifiers: [.command, .control])
         Menu("Focus") {
