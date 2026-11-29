@@ -46,6 +46,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
     }
 
+    /// Handoff: a page you were reading in Safari on your iPhone or iPad.
+    func application(_ application: NSApplication, willContinueUserActivityWithType userActivityType: String) -> Bool {
+        Handoff.canContinue(userActivityType)
+    }
+
+    func application(_ application: NSApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        Handoff.continueActivity(userActivity, in: store)
+    }
+
     func applicationDidBecomeActive(_ notification: Notification) {
         // Pick up bookmarks you changed in Safari while Vela was in the background.
         store.safariBookmarks.reload()

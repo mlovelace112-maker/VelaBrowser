@@ -50,6 +50,7 @@ final class BrowserStore {
                 tab.lastActive = Date()
                 if !isStarting { tab.wake() }
             }
+            Handoff.shared.update(for: selectedTab)
         }
     }
     /// True until the blocking rules are ready at launch, so restored tabs
@@ -342,6 +343,7 @@ final class BrowserStore {
             self.indexTab(tab)
             self.restoreHighlights(in: tab)
             self.extensions.tabChanged(tab)
+            if tab.id == self.selectedTabID { Handoff.shared.update(for: tab) }
             if tab.id == self.selectedTabID {
                 Task {
                     try? await Task.sleep(for: .seconds(1))

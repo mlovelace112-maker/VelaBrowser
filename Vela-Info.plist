@@ -18,6 +18,11 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Handoff: pages from Safari on your iPhone or iPad can open in Vela. -->
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>NSUserActivityTypeBrowsingWeb</string>
+	</array>
 	<!-- What macOS shows when a website first asks for the camera or microphone. -->
 	<key>NSCameraUsageDescription</key>
 	<string>Websites you allow, like video calls, can use your camera.</string>
