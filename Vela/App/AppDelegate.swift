@@ -24,6 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Timer.scheduledTimer(withTimeInterval: 86_400, repeats: true) { _ in
             Task { @MainActor in DownloadHistory.shared.cleanUp() }
         }
+        // New posts on sites you follow, and prices you track.
+        FollowedSites.shared.startChecking()
+        PriceTracker.shared.startChecking(store: store)
         // Start looking for new versions of Vela (see Updater.swift).
         Updater.shared.start()
         // Clicking a watched-page notification opens that page.
