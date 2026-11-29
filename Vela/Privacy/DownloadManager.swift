@@ -32,6 +32,8 @@ final class DownloadItem: Identifiable {
     var scan: DownloadScan = .none
     /// The file's SHA-256 fingerprint (shown so you can compare it with the website's).
     var sha256: String?
+    /// Downloads from private tabs stay out of the Downloads hub's history.
+    var fromPrivateTab = false
 
     @ObservationIgnored fileprivate var download: WKDownload?
 
@@ -89,7 +91,7 @@ final class DownloadManager {
     }
 
     /// Called when a tab hands over a download.
-    func track(_ download: WKDownload, pageURL: URL?) {
+    func track(_ download: WKDownload, pageURL: URL?, isPrivate: Bool = false) {
         download.delegate = delegate
         let source = download.originalRequest?.url
         let item = DownloadItem(
@@ -98,6 +100,7 @@ final class DownloadManager {
             pageURL: pageURL
         )
         item.download = download
+        item.fromPrivateTab = isPrivate
         items.insert(item, at: 0)
         itemsByDownload[ObjectIdentifier(download)] = item
     }
@@ -185,6 +188,7 @@ final class DownloadManager {
         if let url = item.fileURL {
             quarantine(url, item: item)
             scan(item, at: url)
+            if !item.fromPrivateTab { DownloadHistory.shared.record(item, at: url) }
         }
         stopTracking(item)
     }

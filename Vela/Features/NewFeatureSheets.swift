@@ -14,6 +14,14 @@ struct NewFeatureSheets: View {
             )) { item in
                 SiteBoostSheet(site: item.id).environment(store)
             }
+            .background {
+                Color.clear.sheet(isPresented: Binding(
+                    get: { DownloadHistory.shared.isHubVisible },
+                    set: { DownloadHistory.shared.isHubVisible = $0 }
+                )) {
+                    DownloadsHubView()
+                }
+            }
     }
 }
 

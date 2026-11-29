@@ -266,6 +266,8 @@ struct SiteToolsMenu: View {
             set: { _ in if let tab = store.selectedTab { store.toggleDarkMode(for: tab) } }
         ))
         .disabled(!store.darkModeEverywhere || store.selectedTab?.url == nil)
+        Button("Show Downloads") { DownloadHistory.shared.isHubVisible = true }
+            .velaShortcut("Show Downloads", "l", modifiers: [.command, .option])
         Button("Boost This Site…") { store.editBoostForCurrentSite() }
             .velaShortcut("Boost This Site", "b", modifiers: [.command, .control])
             .disabled(store.selectedTab?.url == nil || store.selectedTab?.isPrivate == true)

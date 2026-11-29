@@ -19,6 +19,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let icon = NSImage(named: "VelaIcon") {
             NSApp.applicationIconImage = icon
         }
+        // Downloads hub clean-up (off unless you pick a number of days), now and daily.
+        DownloadHistory.shared.cleanUp()
+        Timer.scheduledTimer(withTimeInterval: 86_400, repeats: true) { _ in
+            Task { @MainActor in DownloadHistory.shared.cleanUp() }
+        }
         // Start looking for new versions of Vela (see Updater.swift).
         Updater.shared.start()
         // Clicking a watched-page notification opens that page.
