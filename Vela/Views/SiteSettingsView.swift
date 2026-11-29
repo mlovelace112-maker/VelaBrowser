@@ -70,6 +70,11 @@ private struct SiteSection: View {
                     if on { $0.shieldsDownSites.subtract($0.shieldsDownEntries(for: site)) } else { $0.shieldsDownSites.insert(site) }
                 }
             }
+            toggle("Block ads", icon: "rectangle.badge.xmark", isOn: privacy.adsAllowedEntries(for: site).isEmpty) { on in
+                store.updatePrivacy {
+                    if on { $0.adsAllowedSites.subtract($0.adsAllowedEntries(for: site)) } else { $0.adsAllowedSites.insert(site) }
+                }
+            }
             toggle("Lockdown Mode", icon: "lock.shield", isOn: privacy.lockdownSites.contains(site)) { on in
                 store.updatePrivacy { if on { $0.lockdownSites.insert(site) } else { $0.lockdownSites.remove(site) } }
             }

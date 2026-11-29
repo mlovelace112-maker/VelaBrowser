@@ -1,0 +1,13 @@
+Vela's ad and content blocker uses these community filter lists:
+
+EasyList (ads) and EasyPrivacy (trackers)
+  by The EasyList authors, https://easylist.to/
+  Dual licensed under the GNU General Public License v3 and the
+  Creative Commons Attribution-ShareAlike 3.0 Unported license:
+  https://easylist.to/pages/licence.html
+
+Fanboy's Annoyance List (optional, downloaded when turned on)
+  by Fanboy and the EasyList authors, same licence.
+
+The copies in this folder are snapshots taken when this version of Vela
+was built. Vela downloads fresh copies every few days.

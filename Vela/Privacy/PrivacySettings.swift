@@ -95,6 +95,15 @@ struct PrivacySettings: Codable, Equatable {
     /// fonts and file types). For sites you don't trust, or ones that matter a lot.
     var lockdownSites: Set<String> = []
 
+    // Ad blocker (filter lists, see FilterLists.swift)
+    /// Block ads and trackers with EasyList and EasyPrivacy, the community
+    /// lists that uBlock Origin and Adblock Plus use.
+    var filterListsEnabled = true
+    /// Also hide "annoyances": cookie notices, chat bubbles, newsletter pop-ups.
+    var annoyanceListEnabled = false
+    /// Sites where you turned the ad blocker off (the shield stays on).
+    var adsAllowedSites: Set<String> = []
+
     // Site permissions
     /// Sites allowed to open pop-ups even with "Block pop-ups" on.
     var popupAllowedSites: Set<String> = []
@@ -139,6 +148,19 @@ struct PrivacySettings: Codable, Equatable {
         guard blockingLevel != .off else { return false }
         guard let site else { return true }
         return shieldsDownEntries(for: site).isEmpty
+    }
+
+    /// The "ad blocker off" entries that cover this website (or one it belongs to).
+    func adsAllowedEntries(for site: String) -> [String] {
+        let site = site.lowercased()
+        return adsAllowedSites.filter { site == $0 || site.hasSuffix("." + $0) }
+    }
+
+    /// Whether the filter lists block ads on this website.
+    func blocksAds(on site: String?) -> Bool {
+        guard filterListsEnabled, shieldsUp(on: site) else { return false }
+        guard let site else { return true }
+        return adsAllowedEntries(for: site).isEmpty
     }
 
     /// Whether this site may open pop-ups.
@@ -242,6 +264,9 @@ struct PrivacySettings: Codable, Equatable {
         globalPrivacyControl = try c.decodeIfPresent(Bool.self, forKey: .globalPrivacyControl) ?? d.globalPrivacyControl
         dismissCookieBanners = try c.decodeIfPresent(Bool.self, forKey: .dismissCookieBanners) ?? d.dismissCookieBanners
         lockdownSites = try c.decodeIfPresent(Set<String>.self, forKey: .lockdownSites) ?? d.lockdownSites
+        filterListsEnabled = try c.decodeIfPresent(Bool.self, forKey: .filterListsEnabled) ?? d.filterListsEnabled
+        annoyanceListEnabled = try c.decodeIfPresent(Bool.self, forKey: .annoyanceListEnabled) ?? d.annoyanceListEnabled
+        adsAllowedSites = try c.decodeIfPresent(Set<String>.self, forKey: .adsAllowedSites) ?? d.adsAllowedSites
         popupAllowedSites = try c.decodeIfPresent(Set<String>.self, forKey: .popupAllowedSites) ?? d.popupAllowedSites
         cameraSites = try c.decodeIfPresent([String: Bool].self, forKey: .cameraSites) ?? d.cameraSites
         microphoneSites = try c.decodeIfPresent([String: Bool].self, forKey: .microphoneSites) ?? d.microphoneSites
