@@ -83,6 +83,15 @@ struct NightglassBackdrop: View {
 
         ZStack {
             Nightglass.background
+            if let picture = appearance.backgroundImage {
+                // Color.clear takes the window's size; the picture fills it
+                // without pushing the layout bigger.
+                Color.clear
+                    .overlay(Image(nsImage: picture).resizable().aspectRatio(contentMode: .fill))
+                    .clipped()
+                    .overlay(Color.black.opacity(appearance.settings.backgroundDim ?? 0.45))
+                    .allowsHitTesting(false)
+            }
             RadialGradient(
                 colors: [Color(hex: appearance.glowTop).opacity(glow), .clear],
                 center: UnitPoint(x: 0.15, y: 0.2), startRadius: 0, endRadius: 700

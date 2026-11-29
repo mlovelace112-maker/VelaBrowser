@@ -1,0 +1,23 @@
+import SwiftUI
+
+/// Sheets for the November 29 features (Site Boosts and the rest). Kept in
+/// one place, hung off `ExtraSheets`, so each feature only adds a line here.
+struct NewFeatureSheets: View {
+    @Environment(BrowserStore.self) private var store
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .sheet(item: Binding(
+                get: { SiteBoosts.shared.editingSite.map(SheetSite.init) },
+                set: { SiteBoosts.shared.editingSite = $0?.id }
+            )) { item in
+                SiteBoostSheet(site: item.id).environment(store)
+            }
+    }
+}
+
+/// Lets `.sheet(item:)` take a site name.
+struct SheetSite: Identifiable {
+    let id: String
+}

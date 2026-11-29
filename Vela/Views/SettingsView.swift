@@ -134,6 +134,8 @@ struct AppearanceSettingsTab: View {
                             withAnimation(.easeInOut(duration: 0.3)) {
                                 appearance.settings.themeID = theme.id
                                 appearance.settings.customAccent = nil
+                                appearance.settings.customGlowTop = nil
+                                appearance.settings.customGlowBottom = nil
                             }
                         }
                     }
@@ -162,6 +164,8 @@ struct AppearanceSettingsTab: View {
                 Toggle("Animations", isOn: $appearance.settings.animationsEnabled)
             }
 
+            CustomBackgroundSection()
+
             Section("Window") {
                 Toggle("Show bookmarks bar", isOn: $appearance.settings.showBookmarksBar)
                 Toggle("Compact tabs", isOn: $appearance.settings.compactTabs)
@@ -177,6 +181,8 @@ struct AppearanceSettingsTab: View {
             }
 
             DarkModeSettingsSection()
+
+            SiteBoostsSettingsSection()
 
             Section {
                 Button("Reset Appearance to Defaults") { appearance.reset() }

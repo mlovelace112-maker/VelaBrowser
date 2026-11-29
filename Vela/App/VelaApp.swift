@@ -266,6 +266,9 @@ struct SiteToolsMenu: View {
             set: { _ in if let tab = store.selectedTab { store.toggleDarkMode(for: tab) } }
         ))
         .disabled(!store.darkModeEverywhere || store.selectedTab?.url == nil)
+        Button("Boost This Site…") { store.editBoostForCurrentSite() }
+            .velaShortcut("Boost This Site", "b", modifiers: [.command, .control])
+            .disabled(store.selectedTab?.url == nil || store.selectedTab?.isPrivate == true)
         Button(store.isWebPanelVisible ? "Hide Web Panels" : "Show Web Panels") { store.toggleWebPanels() }
             .velaShortcut("Web Panels", "p", modifiers: [.command, .control])
         Menu("Focus") {

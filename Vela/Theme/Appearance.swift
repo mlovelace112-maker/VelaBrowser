@@ -53,6 +53,13 @@ struct AppearanceSettings: Codable, Equatable {
     /// How strong the colored glows behind the glass are, 0 to 1.
     var glowIntensity = 1.0
     var animationsEnabled = true
+    /// Your own glow colors, replacing the theme's (nil = use the theme's).
+    var customGlowTop: UInt32?
+    var customGlowBottom: UInt32?
+    /// A picture of yours behind the glass (file name in Vela's support folder).
+    var backgroundImageName: String?
+    /// How much the picture is darkened so text stays readable, 0 to 1 (nil = 0.45).
+    var backgroundDim: Double?
 
     // Window elements
     var showBookmarksBar = true
@@ -84,7 +91,11 @@ final class Appearance {
         } else {
             settings = AppearanceSettings()
         }
+        backgroundImage = CustomBackground.load(settings.backgroundImageName)
     }
+
+    /// Your background picture, loaded once (see CustomBackground.swift).
+    var backgroundImage: NSImage?
 
     var theme: Theme {
         Theme.all.first { $0.id == settings.themeID } ?? Theme.all[0]
@@ -96,10 +107,12 @@ final class Appearance {
 
     var accent: Color { Color(hex: mood?.accent ?? settings.customAccent ?? theme.accent) }
     /// The two soft glows behind the glass, tinted by the music when it's on.
-    var glowTop: UInt32 { mood?.glowTop ?? theme.glowTop }
-    var glowBottom: UInt32 { mood?.glowBottom ?? theme.glowBottom }
+    var glowTop: UInt32 { mood?.glowTop ?? settings.customGlowTop ?? theme.glowTop }
+    var glowBottom: UInt32 { mood?.glowBottom ?? settings.customGlowBottom ?? theme.glowBottom }
 
     func reset() {
+        CustomBackground.remove(settings.backgroundImageName)
+        backgroundImage = nil
         settings = AppearanceSettings()
     }
 

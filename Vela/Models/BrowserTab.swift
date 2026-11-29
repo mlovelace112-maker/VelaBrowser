@@ -282,6 +282,7 @@ final class BrowserTab: Identifiable {
         contentController.addUserScript(LinkChecker.hoverScript())
         contentController.addUserScript(MediaControls.script())
         contentController.addUserScript(DarkMode.script())
+        contentController.addUserScript(SiteBoosts.shared.script())
         contentController.addUserScript(PasswordScripts.loginScript())
         if privacy.fingerprintProtection {
             contentController.addUserScript(Fingerprinting.script(shieldsDownSites: privacy.shieldsDownSites, signInSites: privacy.signInSites))
