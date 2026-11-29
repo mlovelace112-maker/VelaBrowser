@@ -89,6 +89,8 @@ struct GeneralSettingsTab: View {
             }
 
             TabsSettingsSection()
+
+            HandoffSetting()
             ContainersSettingsSection()
 
             UpdatesSection()
