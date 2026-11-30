@@ -142,8 +142,10 @@ enum DuckDuckGoMedia {
         return String(digits)
     }
 
-    static func images(_ query: String, token: String, next: String?) async throws -> ([ImageResult], String?) {
-        let json = try await results("i.js", query: query, token: token, next: next)
+    /// `filter` narrows the results, in DuckDuckGo's "size,color,type,layout,license"
+    /// form; for example "size:Wallpaper,,,layout:Wide," asks for big, wide pictures.
+    static func images(_ query: String, token: String, next: String?, filter: String = ",,,,,") async throws -> ([ImageResult], String?) {
+        let json = try await results("i.js", query: query, token: token, next: next, filter: filter)
         let items = (json["results"] as? [[String: Any]] ?? []).compactMap { item -> ImageResult? in
             guard let thumbnail = (item["thumbnail"] as? String).flatMap(URL.init(string:)),
                   let image = (item["image"] as? String).flatMap(URL.init(string:)) else { return nil }
@@ -181,14 +183,14 @@ enum DuckDuckGoMedia {
         return (items, json["next"] as? String)
     }
 
-    private static func results(_ endpoint: String, query: String, token: String, next: String?) async throws -> [String: Any] {
+    private static func results(_ endpoint: String, query: String, token: String, next: String?, filter: String = ",,,,,") async throws -> [String: Any] {
         var components = URLComponents(string: "https://duckduckgo.com/\(endpoint)")!
         var items = [
             URLQueryItem(name: "l", value: "us-en"),
             URLQueryItem(name: "o", value: "json"),
             URLQueryItem(name: "q", value: query),
             URLQueryItem(name: "vqd", value: token),
-            URLQueryItem(name: "f", value: ",,,,,"),
+            URLQueryItem(name: "f", value: filter),
             URLQueryItem(name: "p", value: "1"), // SafeSearch: moderate
         ]
         // "next" looks like "i.js?q=…&s=100…"; carry its "s" (where to start) over.

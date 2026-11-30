@@ -121,6 +121,9 @@ struct NewTabPage: View {
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // A different Bing photo for every new tab (Features/NewTabBackgrounds.swift).
+        .background { NewTabBackgroundLayer(tab: tab) }
+        .overlay(alignment: .bottom) { NewTabBackgroundControls(tab: tab) }
     }
 
     private func askClaude() {
