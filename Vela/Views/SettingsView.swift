@@ -182,6 +182,8 @@ struct AppearanceSettingsTab: View {
                 Toggle("Show blocked trackers count", isOn: $appearance.settings.showBlockedStats)
             }
 
+            NewTabBackgroundSettingsSection()
+
             DarkModeSettingsSection()
 
             SiteBoostsSettingsSection()
