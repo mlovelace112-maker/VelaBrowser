@@ -113,6 +113,8 @@ extension BrowserStore {
 
     /// The words on a tab's page, or nil when it has a password box (or no page).
     func readablePageText(of tab: BrowserTab, limit: Int) async -> String? {
+        // A password box inside an embedded frame counts too.
+        if tab.hasLoginForm { return nil }
         if tab.isAsleep {
             tab.wake()
             // Give the page a moment to start loading, then wait (up to 10 s) for it to finish.

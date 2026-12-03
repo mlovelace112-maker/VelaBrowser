@@ -127,6 +127,9 @@ final class BrowserTab: Identifiable {
 
     /// The frame (page or embedded frame) that holds the login form.
     @ObservationIgnored fileprivate var loginFrame: WKFrameInfo?
+    /// True when this page (or a frame inside it) showed a password box.
+    /// Claude stays away from these pages.
+    @ObservationIgnored fileprivate(set) var hasLoginForm = false
     /// The http:// address Vela switched to https://, until that loads or fails.
     @ObservationIgnored fileprivate var upgradedFrom: URL?
     /// The address Vela just reloaded without tracking tags (or with the
@@ -498,6 +501,7 @@ final class BrowserTab: Identifiable {
         didAutoFill = false
         didFillPassword = false
         loginFrame = nil
+        hasLoginForm = false
         // A question from the previous page no longer applies.
         permissionRequest?.answer(false)
         permissionRequest = nil
@@ -975,6 +979,7 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         case "loginForm":
             guard isSecure else { return }
             tab.loginFrame = frame
+            if body["hasPassword"] as? Bool == true { tab.hasLoginForm = true }
             // "Email first, password next" pages: Vela filled the email, and
             // now the password box appeared. Allow one more fill for it.
             if body["hasPassword"] as? Bool == true, !tab.didFillPassword { tab.didAutoFill = false }

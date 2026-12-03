@@ -201,8 +201,10 @@ extension BrowserStore {
         Task {
             // Sign-in pages stay private from Claude, as everywhere else in Vela.
             let hasPassword = (try? await tab.runScript(
-                "return !!document.querySelector('input[type=\"password\"]');", arguments: [:]) as? Bool) ?? false
-            if hasPassword {
+                "return !!document.querySelector('input[type=\"password\"]');", arguments: [:]) as? Bool) ?? true
+            // If the check can't run, stay on the safe side. hasLoginForm also
+            // covers password boxes inside embedded frames.
+            if hasPassword || tab.hasLoginForm {
                 showNotice("This page has a password box, so Vela keeps it private from Claude")
                 return
             }
