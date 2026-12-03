@@ -139,6 +139,13 @@ final class BrowserTab: Identifiable {
     /// The address Vela already retried once by itself after a hiccup, so a
     /// page that keeps failing shows the error instead of retrying forever.
     @ObservationIgnored fileprivate var retriedURL: URL?
+    /// When the page's helper process last stopped (crashed), so a page that
+    /// keeps crashing isn't reloaded forever.
+    @ObservationIgnored fileprivate var recentCrashes: [Date] = []
+    /// Page dialogs (alert, confirm, prompt) shown on this page, and whether
+    /// you asked Vela to stop showing them.
+    @ObservationIgnored fileprivate var dialogCount = 0
+    @ObservationIgnored fileprivate var dialogsBlocked = false
 
     private let coordinator: TabCoordinator
     private let contentController: WKUserContentController
@@ -356,6 +363,7 @@ final class BrowserTab: Identifiable {
         guard let failed = loadError?.url else { return }
         loadError = nil
         retriedURL = nil
+        recentCrashes = []
         webView.load(URLRequest(url: failed))
     }
 
@@ -538,7 +546,9 @@ final class BrowserTab: Identifiable {
             title = BrowserStore.siteName(url)
         }
         canGoBack = webView.canGoBack
-        canGoForward = webView.canGoForward
+        // The empty page a tab slept on stays in its history after it wakes.
+        // It isn't a real page, so Forward doesn't count it.
+        canGoForward = webView.canGoForward && webView.backForwardList.forwardItem?.url.scheme != "about"
     }
 }
 
@@ -627,12 +637,8 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         panel.resolvesAliases = true
         panel.prompt = "Choose"
         panel.message = "Choose a file to send to \(frame.securityOrigin.host)"
-        let response: NSApplication.ModalResponse
-        if let window = webView.window {
-            response = await panel.beginSheetModal(for: window)
-        } else {
-            response = panel.runModal()
-        }
+        guard let window = await windowWhenShown(webView) else { return nil }
+        let response = await panel.beginSheetModal(for: window)
         return response == .OK ? panel.urls : nil
     }
 
@@ -643,7 +649,7 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
     ) async {
         let alert = Self.pageAlert(message, from: frame)
         alert.addButton(withTitle: "OK")
-        _ = await Self.show(alert, on: webView)
+        _ = await present(alert, on: webView)
     }
 
     func webView(
@@ -654,7 +660,7 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         let alert = Self.pageAlert(message, from: frame)
         alert.addButton(withTitle: "OK")
         alert.addButton(withTitle: "Cancel")
-        return await Self.show(alert, on: webView) == .alertFirstButtonReturn
+        return await present(alert, on: webView) == .alertFirstButtonReturn
     }
 
     func webView(
@@ -670,7 +676,7 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         alert.addButton(withTitle: "OK")
         alert.addButton(withTitle: "Cancel")
         alert.window.initialFirstResponder = field
-        return await Self.show(alert, on: webView) == .alertFirstButtonReturn ? field.stringValue : nil
+        return await present(alert, on: webView) == .alertFirstButtonReturn ? field.stringValue : nil
     }
 
     /// A dialog that says which website is asking, so a page can't pretend
@@ -684,11 +690,34 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         return alert
     }
 
-    private static func show(_ alert: NSAlert, on webView: WKWebView) async -> NSApplication.ModalResponse {
-        if let window = webView.window {
-            return await alert.beginSheetModal(for: window)
+    /// Shows a page's dialog on its own tab.
+    ///
+    /// A tab in the background waits until you open it (like Safari), instead
+    /// of a box that freezes every Vela window. From the second dialog on a
+    /// page there's a "Don't show more messages from this page" box, so a
+    /// page can't trap you with one dialog after another. Returns nil when
+    /// the dialog wasn't shown.
+    private func present(_ alert: NSAlert, on webView: WKWebView) async -> NSApplication.ModalResponse? {
+        guard let tab, !tab.dialogsBlocked else { return nil }
+        tab.dialogCount += 1
+        if tab.dialogCount > 1 {
+            alert.showsSuppressionButton = true
+            alert.suppressionButton?.title = "Don't show more messages from this page"
         }
-        return alert.runModal()
+        guard let window = await windowWhenShown(webView), !tab.dialogsBlocked else { return nil }
+        let response = await alert.beginSheetModal(for: window)
+        if alert.suppressionButton?.state == .on { tab.dialogsBlocked = true }
+        return response
+    }
+
+    /// The window the page is in, waiting while its tab is in the
+    /// background. Nil if the tab closes first.
+    private func windowWhenShown(_ webView: WKWebView) async -> NSWindow? {
+        while true {
+            if let window = webView.window { return window }
+            guard tab != nil, !Task.isCancelled else { return nil }
+            try? await Task.sleep(for: .milliseconds(300))
+        }
     }
 
     // MARK: Navigation decisions
@@ -710,6 +739,12 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
 
         let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
         let pageURL = isMainFrame ? navigationAction.request.url : webView.url
+
+        // Forward (or a swipe) into the empty page a tab slept on: stay put.
+        if isMainFrame, navigationAction.navigationType == .backForward, !tab.isAsleep,
+           navigationAction.request.url?.absoluteString == "about:blank" {
+            return (.cancel, preferences)
+        }
 
         // Focus mode: show "Stay focused" instead of a distracting site.
         if isMainFrame, let url = navigationAction.request.url, tab.isFocusBlocked?(url) == true {
@@ -852,6 +887,8 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         tab?.upgradedFrom = nil
         tab?.reissuedURL = nil
         tab?.resetPageStats()
+        tab?.dialogCount = 0
+        tab?.dialogsBlocked = false
         tab?.mediaFrames = [:]
         tab?.isPlayingAudio = false
         // Pop-ups: your per-site choice (Site Settings) or the global switch.
@@ -913,6 +950,14 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
     /// page crashed). Without this the tab just goes blank; reload it instead.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         guard let tab, !tab.isAsleep else { return }
+        // Three crashes in a minute: stop and explain, instead of reloading
+        // a broken page over and over.
+        let now = Date()
+        tab.recentCrashes = tab.recentCrashes.filter { now.timeIntervalSince($0) < 60 } + [now]
+        if tab.recentCrashes.count >= 3, let url = webView.url ?? tab.url {
+            tab.loadError = LoadError(url: url, error: NSError(domain: LoadError.crashDomain, code: 1))
+            return
+        }
         if webView.url != nil {
             webView.reload()
         } else if let url = tab.url {
