@@ -122,8 +122,14 @@ enum BrowserTools {
             // Asks first when a web page could be steering Claude, and for
             // addresses on your own Mac or home network (routers, printers).
             let isLocal = HTTPSOnly.isLocal(url.host() ?? "")
-            // In Agent Mode, moving around the same website doesn't ask each time.
-            let staysOnSite = assistant.isAgentMode && store.selectedTab?.url.map { sameSite($0, url) } == true
+            // In Agent Mode, following a link that's on the page you're on (same
+            // website) doesn't ask each time. Any other address still asks, so
+            // a page can't get Claude to tuck your data into an address it makes up.
+            var staysOnSite = false
+            if assistant.isAgentMode, let current = store.selectedTab,
+               current.url.map({ sameSite($0, url) }) == true {
+                staysOnSite = await linksOnPage(current).contains(url.absoluteString)
+            }
             if (assistant.hasReadWebContent && !staysOnSite) || isLocal {
                 let address = url.absoluteString
                 let allowed = await assistant.confirm(
@@ -315,6 +321,16 @@ enum BrowserTools {
         return url
     }
 
+    /// Every link address on a tab's page (up to 3,000).
+    static func linksOnPage(_ tab: BrowserTab) async -> Set<String> {
+        let value = try? await runScript(
+            "return [...document.querySelectorAll('a[href]')].slice(0, 3000).map((a) => a.href);",
+            in: tab, arguments: [:]
+        )
+        let links = (value as? [String] ?? []).compactMap { URL(string: $0)?.absoluteString }
+        return Set(links)
+    }
+
     /// Sign-in pages stay private: if a page shows a password box, Claude
     /// can't read it or click on it. This protects your login from being
     /// read, and stops a malicious page from tricking Claude into typing
@@ -329,7 +345,8 @@ enum BrowserTools {
             "return !!document.querySelector('input[type=\"password\"]');",
             in: tab, arguments: [:]
         )) as? Bool ?? true
-        if hasPassword {
+        // tab.hasLoginForm also covers password boxes inside embedded frames.
+        if hasPassword || tab.hasLoginForm {
             throw ToolError("This page has a password box, so Vela keeps it private from Claude. The user can sign in themselves, then ask again.")
         }
     }
