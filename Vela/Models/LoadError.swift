@@ -3,6 +3,8 @@ import WebKit
 
 /// Why a page didn't load, in plain words, for the "This page didn't load" screen.
 struct LoadError: Equatable {
+    /// Vela's own reason: the page kept crashing.
+    static let crashDomain = "VelaPageCrashed"
     let url: URL
     let code: Int
     let domain: String
@@ -35,6 +37,9 @@ struct LoadError: Equatable {
         case (NSURLErrorDomain, NSURLErrorSecureConnectionFailed):
             title = "A secure connection to \(site) couldn't be made"
             detail = "This is usually a short hiccup on the network. Try again. If it keeps happening on one Wi-Fi network, that network may be interfering."
+        case (Self.crashDomain, _):
+            title = "\(site) keeps crashing"
+            detail = "The page stopped working three times in a minute, so Vela stopped reloading it. Try Again to give it another go."
         default:
             title = "\(site) didn't load"
             detail = error.localizedDescription
