@@ -698,16 +698,23 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
     /// page can't trap you with one dialog after another. Returns nil when
     /// the dialog wasn't shown.
     private func present(_ alert: NSAlert, on webView: WKWebView) async -> NSApplication.ModalResponse? {
-        guard let tab, !tab.dialogsBlocked else { return nil }
-        tab.dialogCount += 1
-        if tab.dialogCount > 1 {
+        guard let count = countDialog() else { return nil }
+        if count > 1 {
             alert.showsSuppressionButton = true
             alert.suppressionButton?.title = "Don't show more messages from this page"
         }
-        guard let window = await windowWhenShown(webView), !tab.dialogsBlocked else { return nil }
+        // (The tab is only held weakly while waiting, so closing it ends the wait.)
+        guard let window = await windowWhenShown(webView), tab?.dialogsBlocked == false else { return nil }
         let response = await alert.beginSheetModal(for: window)
-        if alert.suppressionButton?.state == .on { tab.dialogsBlocked = true }
+        if alert.suppressionButton?.state == .on { tab?.dialogsBlocked = true }
         return response
+    }
+
+    /// Counts a dialog on this page. Nil if the page's dialogs are blocked.
+    private func countDialog() -> Int? {
+        guard let tab, !tab.dialogsBlocked else { return nil }
+        tab.dialogCount += 1
+        return tab.dialogCount
     }
 
     /// The window the page is in, waiting while its tab is in the
