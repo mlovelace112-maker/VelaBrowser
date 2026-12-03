@@ -56,6 +56,10 @@ final class BrowserStore {
     /// True until the blocking rules are ready at launch, so restored tabs
     /// don't load before the shield is up.
     @ObservationIgnored private var isStarting = true
+    /// Links from other apps that arrived while the shield was still
+    /// starting. They open as soon as it's ready.
+    @ObservationIgnored private var waitingLinks: [URL] = []
+    @ObservationIgnored private var historySaveTask: Task<Void, Never>?
     var bookmarks: [Bookmark] = []
     var history: [HistoryEntry] = []
     /// Pages saved to read later. See PageTools.swift.
@@ -240,6 +244,9 @@ final class BrowserStore {
             await refreshBlockingRules()
             isStarting = false
             selectedTab?.wake()
+            let links = waitingLinks
+            waitingLinks = []
+            for url in links { openExternal(url) }
         }
         startFilterListUpdates()
         startTabSleepTimer()
@@ -662,6 +669,11 @@ final class BrowserStore {
     func openExternal(_ url: URL) {
         let scheme = url.scheme?.lowercased() ?? ""
         guard ["http", "https", "file"].contains(scheme) else { return }
+        // Vela just launched for this link: wait for the shield first.
+        if isStarting {
+            waitingLinks.append(url)
+            return
+        }
         // Links from other apps open in a small quick window (QuickWindow.swift).
         if QuickWindows.isEnabled, scheme != "file", !tabs.isEmpty {
             QuickWindows.shared.open(url, store: self)
@@ -1368,7 +1380,14 @@ final class BrowserStore {
             play.recordPage()
             if history.count > Self.historyLimit { history.removeLast(history.count - Self.historyLimit) }
         }
-        saveHistory()
+        // Saved a few seconds later, so quick page changes don't rewrite the
+        // whole history list each time. (Quitting saves right away.)
+        historySaveTask?.cancel()
+        historySaveTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            self?.saveHistory()
+        }
     }
 
     func removeHistoryEntry(_ entry: HistoryEntry) {
@@ -1381,7 +1400,9 @@ final class BrowserStore {
         saveHistory()
     }
 
-    private func saveHistory() {
+    func saveHistory() {
+        historySaveTask?.cancel()
+        historySaveTask = nil
         if let data = try? JSONEncoder().encode(history) {
             UserDefaults.standard.set(data, forKey: Self.historyKey)
         }

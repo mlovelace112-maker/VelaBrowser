@@ -12,10 +12,10 @@ import WebKit
 @MainActor
 enum ContentBlocker {
     /// Messages from scripts that share the page's own JavaScript world.
-    static let messageName = "velaShield"
+    nonisolated static let messageName = "velaShield"
     /// Messages from Vela's private script world, which the page can't see or fake
     /// (used for the link checker and passwords).
-    static let clientMessageName = "velaClient"
+    nonisolated static let clientMessageName = "velaClient"
     private static let ruleListID = "vela.shield"
 
     // MARK: - Rules
@@ -547,7 +547,7 @@ enum ContentBlocker {
     /// Also the big "single sign-on" companies that schools and workplaces use
     /// (Auth0, Okta, OneLogin, Duo, Ping, Microsoft Entra), which bounce you
     /// between their own address and your school's site while you log in.
-    static let signInDomains: [String] = [
+    nonisolated static let signInDomains: [String] = [
         "accounts.google.com", "appleid.apple.com", "login.microsoftonline.com", "login.live.com",
         "login.windows.net", "microsoftonline.com", "b2clogin.com",
         "auth0.com", "okta.com", "oktapreview.com", "onelogin.com",

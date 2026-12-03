@@ -9,16 +9,20 @@ import SwiftUI
 /// you step away or Vela puts tabs to sleep. Click Pip for a little hello.
 ///
 /// Pip is drawn with `Canvas` (shapes, no images), and `TimelineView`
-/// redraws it about 20 times a second so it can breathe and blink.
+/// redraws it about 15 times a second so it can breathe and blink, only
+/// while Vela's window is the one you're using.
 struct PetView: View {
     @Environment(BrowserStore.self) private var store
+    /// Whether this window is the one you're using. Pip rests (no redrawing)
+    /// while you're in another window or app, to save battery.
+    @Environment(\.controlActiveState) private var activeState
     var size: CGFloat = 30
     private var play: Play { Play.shared }
 
     var body: some View {
         // The mood is worked out on every frame, so Pip notices when you
         // step away even if nothing else in the window changes.
-        TimelineView(.animation(minimumInterval: 0.05)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: activeState != .key)) { timeline in
             let mood = currentMood
             let event = play.petEvent
             Canvas { context, canvasSize in

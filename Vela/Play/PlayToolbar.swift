@@ -24,6 +24,7 @@ struct PlayChip: View {
     private var play: Play { Play.shared }
     @State private var isHovering = false
     @State private var shimmer = false
+    @Environment(\.controlActiveState) private var activeState
 
     var body: some View {
         Button {
@@ -75,10 +76,18 @@ struct PlayChip: View {
         .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isHovering)
         .animation(.spring(response: 0.4, dampingFraction: 0.7), value: play.level)
         .help("Level \(play.level) \(play.levelTitle) · \(play.currentStreak)-day streak. Open Play.")
-        .onAppear {
-            guard Appearance.shared.settings.animationsEnabled else { return }
-            withAnimation(.linear(duration: 6).repeatForever(autoreverses: false)) { shimmer = true }
-        }
+        .onAppear { startShimmer() }
+        .onChange(of: activeState) { startShimmer() }
+    }
+
+    /// The glow around the chip turns only while you're using this window,
+    /// so it doesn't use battery while Vela is in the background.
+    private func startShimmer() {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { shimmer = false }
+        guard Appearance.shared.settings.animationsEnabled, activeState == .key else { return }
+        withAnimation(.linear(duration: 6).repeatForever(autoreverses: false)) { shimmer = true }
     }
 }
 

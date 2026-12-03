@@ -64,7 +64,6 @@ final class PriceTracker {
         if let data = try? JSONEncoder().encode(products) { try? data.write(to: Self.fileURL, options: .atomic) }
     }
 
-    func isTracking(_ url: URL) -> Bool { products.contains { $0.url == url } }
 
     func add(_ product: TrackedProduct) {
         products.removeAll { $0.url == product.url }

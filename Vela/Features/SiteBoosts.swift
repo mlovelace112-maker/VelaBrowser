@@ -112,7 +112,6 @@ final class SiteBoosts {
 
     func boost(for site: String) -> SiteBoost { boosts[site] ?? SiteBoost(site: site) }
 
-    func hasBoost(_ site: String) -> Bool { boosts[site].map { $0.isOn && !$0.isEmpty } ?? false }
 
     func save(_ boost: SiteBoost) {
         if boost.isEmpty { boosts[boost.site] = nil } else { boosts[boost.site] = boost }
