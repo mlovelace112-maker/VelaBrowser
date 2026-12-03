@@ -1220,8 +1220,10 @@ final class BrowserStore {
     /// Touch ID if needed), or show the list when there's more than one.
     /// Only happens once per page, so clicking around doesn't keep asking.
     func autoFill(in tab: BrowserTab) {
+        // Only for a page you can see: the selected tab, the other side of
+        // split view, or a quick window. Never a tab in the background.
         guard privacy.autoFillPasswords, !tab.didAutoFill, !tab.savedLogins.isEmpty,
-              tab.id == selectedTab?.id else { return }
+              tab.webView.window?.isVisible == true else { return }
         tab.didAutoFill = true
         if tab.savedLogins.count == 1 {
             Task { await fill(tab.savedLogins[0], in: tab) }

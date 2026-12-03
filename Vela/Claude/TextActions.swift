@@ -59,6 +59,10 @@ final class VelaWebView: WKWebView {
     var onTextAction: ((TextAction) -> Void)?
     /// Set by the store; Highlight (false) or Highlight with Note… (true).
     var onHighlight: ((Bool) -> Void)?
+    /// The tab that owns this web view. Tabs a page opens (a link that opens
+    /// in a new tab, or a sign-in pop-up) share their opener's script
+    /// mailboxes, so messages are passed on to the tab they really came from.
+    weak var scriptMessageOwner: TabCoordinator?
     /// When you last clicked or typed in this page. A page may only open a
     /// new tab right after you did something, never by itself.
     private(set) var lastUserInput = Date.distantPast
