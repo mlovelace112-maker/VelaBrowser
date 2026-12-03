@@ -1,7 +1,12 @@
 #!/bin/bash
-# One-time: saves your Apple Development certificate as GitHub secrets, so the
-# release pipeline signs every update as *you*. macOS then keeps Vela's Full
-# Disk Access and Keychain permission across updates.
+# One-time: saves your signing certificate as GitHub secrets, so the release
+# pipeline signs every update as *you*. macOS then keeps Vela's Full Disk
+# Access and Keychain permission across updates.
+#
+# With a paid Apple Developer Program account, use a "Developer ID
+# Application" certificate: it's the kind Apple notarizes, so Vela opens with
+# a normal double-click (see scripts/setup-notarization.sh). Without one, an
+# "Apple Development" certificate works too, but needs right-click ▸ Open.
 #
 #   bash scripts/setup-certificate.sh
 #
@@ -17,8 +22,16 @@ set -euo pipefail
 REPO="mlovelace112-maker/VelaBrowser"
 SECRETS_PAGE="https://github.com/$REPO/settings/secrets/actions"
 
-echo "▸ Looking for your Apple Development certificate…"
-IDENTITIES=$(security find-identity -v -p codesigning | grep '"Apple Development' || true)
+echo "▸ Looking for your signing certificate…"
+IDENTITIES=$(security find-identity -v -p codesigning | grep '"Developer ID Application' || true)
+if [[ -z "$IDENTITIES" ]]; then
+  echo "  No Developer ID Application certificate. (Paid program members can make one in"
+  echo "  Xcode ▸ Settings ▸ Accounts ▸ Manage Certificates… ▸ + ▸ Developer ID Application,"
+  echo "  then run this again. It's what lets Apple notarize Vela.)"
+  read -r -p "  Use an Apple Development certificate instead? [y/N] " ANSWER
+  [[ "$ANSWER" == [yY]* ]] || exit 1
+  IDENTITIES=$(security find-identity -v -p codesigning | grep '"Apple Development' || true)
+fi
 if [[ -z "$IDENTITIES" ]]; then
   cat <<'MSG'
 ✗ No Apple Development certificate found. To make one (it's free):

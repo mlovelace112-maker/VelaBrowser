@@ -16,7 +16,10 @@ APP="$1"
 IDENTITY="$2"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
-SIGN=(codesign --force --options runtime --timestamp=none --sign "$IDENTITY")
+# Apple's notary service needs a secure timestamp from Apple on everything a
+# "Developer ID Application" certificate signs. Other certificates skip it.
+if [[ "$IDENTITY" == "Developer ID Application"* ]]; then TIMESTAMP=--timestamp; else TIMESTAMP=--timestamp=none; fi
+SIGN=(codesign --force --options runtime "$TIMESTAMP" --sign "$IDENTITY")
 
 if [[ -d "$SPARKLE" ]]; then
   B="$SPARKLE/Versions/B"

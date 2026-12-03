@@ -47,7 +47,7 @@ feature branch ─▶ pull request ─▶ merge to main ─▶ beta build ─▶
 1. **Make the repo public.** GitHub ▸ the repo ▸ Settings ▸ General ▸ Danger Zone ▸ Change visibility. Vela downloads updates without a password, so the feed and releases must be public. Public repos also get free Mac build minutes.
 2. **Make the update signing key.** In Terminal, in the VelaBrowser folder, run `bash scripts/setup-updates.sh`. It saves the private key as the GitHub secret `SPARKLE_PRIVATE_KEY` and prints the public key. That goes into `Vela-Info.plist` (`SUPublicEDKey`); until it does, Vela doesn't look for updates.
 3. **Recommended: save your signing certificate** so macOS keeps Full Disk Access and Keychain permission across updates. Run `bash scripts/setup-certificate.sh`. It finds your Apple Development certificate (or tells you how to make one in Xcode, for free), exports it with a random password, and saves both as the secrets `MAC_CERT_P12` and `MAC_CERT_PASSWORD`.
-4. **Install the first updatable Vela** once by hand: download the newest `.dmg` from the Releases page, drag Vela to Applications, then right-click ▸ **Open** (it isn't notarized by Apple, so macOS asks once). From then on it updates itself.
+4. **Install the first updatable Vela** once by hand: download the newest `.dmg` from the Releases page, drag Vela to Applications, then open it. (Releases are notarized by Apple once the Developer ID certificate and `scripts/setup-notarization.sh` are set up; until then, right-click ▸ **Open** the first time.) From then on it updates itself.
 
 ### Repository security settings
 
