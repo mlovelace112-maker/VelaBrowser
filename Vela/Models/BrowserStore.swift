@@ -170,7 +170,11 @@ final class BrowserStore {
     // Web panels (SiteTools.swift)
     var webPanels = BrowserStore.loadWebPanels()
     var selectedPanelID: UUID?
-    var isWebPanelVisible = false
+    var isWebPanelVisible = false {
+        didSet { if !isWebPanelVisible { webPanelsHiddenAt = Date() } }
+    }
+    /// When the web panel was last closed (see `releaseHiddenWebPanels`).
+    @ObservationIgnored var webPanelsHiddenAt = Date()
     @ObservationIgnored var panelWebViews: [UUID: WKWebView] = [:]
     @ObservationIgnored var panelCoordinators: [UUID: WebPanelCoordinator] = [:]
 
@@ -1037,6 +1041,7 @@ final class BrowserStore {
                 try? await Task.sleep(for: .seconds(60), tolerance: .seconds(15))
                 guard let self else { return }
                 await self.sleepIdleTabs()
+                self.releaseHiddenWebPanels()
                 self.archiveIdleTabs()
                 self.checkFocus()
                 self.checkWatchedPages()

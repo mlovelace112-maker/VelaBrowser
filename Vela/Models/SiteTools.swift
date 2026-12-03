@@ -310,6 +310,19 @@ extension BrowserStore {
         isWebPanelVisible.toggle()
     }
 
+    /// Web panels (Calendar, Gmail…) keep running after you close the
+    /// panel, so they open instantly. If it stays closed as long as a tab
+    /// takes to fall asleep, their pages are let go to save battery; they
+    /// load again (still signed in) the next time you open the panel.
+    func releaseHiddenWebPanels() {
+        guard !isWebPanelVisible, !panelWebViews.isEmpty, tabSleepMinutes > 0 else { return }
+        let minutes = Energy.shared.onBattery ? max(5, tabSleepMinutes / 2) : tabSleepMinutes
+        guard Date().timeIntervalSince(webPanelsHiddenAt) >= Double(minutes) * 60 else { return }
+        for webView in panelWebViews.values { webView.stopLoading() }
+        panelWebViews = [:]
+        panelCoordinators = [:]
+    }
+
     func addWebPanel(name: String, address: String) {
         guard let url = BrowserStore.url(from: address), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
