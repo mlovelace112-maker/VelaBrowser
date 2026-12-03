@@ -108,7 +108,7 @@ extension BrowserStore {
     func check(_ id: UUID) async {
         guard let page = saved.watched.first(where: { $0.id == id }) else { return }
         update(id) { $0.lastChecked = Date() }
-        guard let text = await PageReader.text(of: page.url, dataStore: configuration.websiteDataStore) else { return }
+        guard let text = await PageReader.text(of: page.url, dataStore: configuration.websiteDataStore, rules: backgroundRuleLists) else { return }
         let previous = page.lastText
         update(id) { $0.lastText = String(text.prefix(12_000)) }
         guard !previous.isEmpty else { return } // first look: nothing to compare yet
@@ -203,14 +203,17 @@ final class PageReader: NSObject, WKNavigationDelegate {
     private var continuation: CheckedContinuation<String?, Never>?
 
     /// The page's text, "[password]…" if it has a password box, or nil if it didn't load.
-    static func text(of url: URL, dataStore: WKWebsiteDataStore) async -> String? {
+    static func text(of url: URL, dataStore: WKWebsiteDataStore, rules: [WKContentRuleList]) async -> String? {
         let reader = PageReader()
-        return await reader.read(url, dataStore: dataStore)
+        return await reader.read(url, dataStore: dataStore, rules: rules)
     }
 
-    private func read(_ url: URL, dataStore: WKWebsiteDataStore) async -> String? {
+    private func read(_ url: URL, dataStore: WKWebsiteDataStore, rules: [WKContentRuleList]) async -> String? {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = dataStore
+        // The shield and ad blocker, so trackers don't run with your cookies
+        // while Vela checks the page in the background.
+        for list in rules { configuration.userContentController.add(list) }
         configuration.applicationNameForUserAgent = SafariIdentity.applicationName
         let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 1200, height: 900), configuration: configuration)
         webView.navigationDelegate = self

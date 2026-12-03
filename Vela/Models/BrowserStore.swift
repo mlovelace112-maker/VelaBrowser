@@ -231,6 +231,10 @@ final class BrowserStore {
         downloadManager.checkThreat = { [weak self] url in await self?.safeBrowsing.check(url) }
         if !restoreSession() { newTab() }
         claude.store = self
+        cookieManager.containerStores = { [weak self] in
+            guard let self else { return [] }
+            return self.containers.map { self.configuration(forContainer: $0.id).websiteDataStore }
+        }
         play.privacyScore = { [weak self] in self?.privacyScore ?? 0 }
         extensions.store = self
         extensions.start()
@@ -288,7 +292,7 @@ final class BrowserStore {
         // a container (or none) was asked for.
         let containerID = makePrivate ? nil : (container ?? opener?.containerID)
         let tab = BrowserTab(
-            configuration: makePrivate ? privateConfiguration : configuration(forContainer: containerID),
+            configuration: makePrivate ? privateTabConfiguration(openedFrom: opener) : configuration(forContainer: containerID),
             isPrivate: makePrivate,
             ruleList: ruleList,
             privacy: privacy
@@ -308,6 +312,20 @@ final class BrowserStore {
         if select { selectedTabID = tab.id }
         if url == nil { addressBarFocusRequest += 1 }
         return tab
+    }
+
+    /// Settings for a new private tab. Each private tab you open gets its own
+    /// in-memory cookie jar, so signing in on one private tab doesn't carry
+    /// over to the next (like Safari). A link opened from a private tab
+    /// shares that tab's jar, so you stay signed in as you follow links.
+    private func privateTabConfiguration(openedFrom opener: BrowserTab?) -> WKWebViewConfiguration {
+        let made = privateConfiguration.copy() as! WKWebViewConfiguration
+        if let opener, opener.isPrivate {
+            made.websiteDataStore = opener.webView.configuration.websiteDataStore
+        } else {
+            made.websiteDataStore = .nonPersistent()
+        }
+        return made
     }
 
     /// A window a page opened (a target="_blank" link or a sign-in pop-up).
@@ -842,6 +860,12 @@ final class BrowserStore {
                 if !settings.filterListsEnabled { settings.filterListsEnabled = true }
             }
         }
+    }
+
+    /// The shield's rules and the ad blocker's lists, for pages Vela loads
+    /// out of sight (price checks, watched pages).
+    var backgroundRuleLists: [WKContentRuleList] {
+        (ruleList.map { [$0] } ?? []) + filterLists.ruleLists
     }
 
     func refreshBlockingRules() async {
