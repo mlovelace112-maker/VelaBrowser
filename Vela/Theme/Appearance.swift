@@ -53,6 +53,9 @@ struct AppearanceSettings: Codable, Equatable {
     /// How strong the colored glows behind the glass are, 0 to 1.
     var glowIntensity = 1.0
     var animationsEnabled = true
+    /// Battery saver: no decorative animation at all while the Mac is
+    /// unplugged (nil = off). See Energy.swift.
+    var batterySaver: Bool?
     /// Your own glow colors, replacing the theme's (nil = use the theme's).
     var customGlowTop: UInt32?
     var customGlowBottom: UInt32?

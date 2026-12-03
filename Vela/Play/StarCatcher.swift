@@ -145,9 +145,10 @@ struct StarCatcherCard: View {
                     return .handled
                 }
                 .task {
-                    // The game clock: about 60 steps a second while this card is on screen.
+                    // The game clock: about 60 steps a second during a game,
+                    // and just a few between games (nothing moves then).
                     while !Task.isCancelled {
-                        try? await Task.sleep(for: .milliseconds(16))
+                        try? await Task.sleep(for: .milliseconds(game.phase == .playing ? 16 : 250))
                         game.step()
                     }
                 }
@@ -168,7 +169,8 @@ private struct StarCatcherBoard: View {
     var body: some View {
         let accent = Nightglass.accent
         // Redrawn every frame; the game itself moves in StarCatcherCard's clock.
-        TimelineView(.animation(minimumInterval: 1.0 / 60)) { timeline in
+        // Holds still between games, so an open card doesn't redraw 60 times a second.
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: game.phase != .playing)) { timeline in
         Canvas { context, size in
             let t = timeline.date.timeIntervalSinceReferenceDate
             // Sky.

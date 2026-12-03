@@ -164,6 +164,13 @@ struct AppearanceSettingsTab: View {
                         .frame(width: 200)
                 }
                 Toggle("Animations", isOn: $appearance.settings.animationsEnabled)
+                Toggle(isOn: Binding(
+                    get: { appearance.settings.batterySaver ?? false },
+                    set: { appearance.settings.batterySaver = $0 }
+                )) {
+                    Text("Battery saver")
+                    Text("Stops the moving backgrounds, glows and Pip while your Mac is unplugged. Vela always slows them down on battery and pauses them when you're in another app.")
+                }
             }
 
             CustomBackgroundSection()

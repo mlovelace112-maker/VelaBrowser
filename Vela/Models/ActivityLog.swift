@@ -199,9 +199,15 @@ extension BrowserStore {
     func startActivityClock() {
         Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(ActivityLog.tick))
+                // Time only counts while you're using Vela, so while it's in
+                // the background this just checks in now and then instead of
+                // waking the Mac every few seconds. The tolerance lets macOS
+                // bundle this wake-up with others.
+                let active = Energy.shared.appIsActive && Energy.shared.appIsVisible
+                try? await Task.sleep(for: .seconds(active ? ActivityLog.tick : 30),
+                                      tolerance: .seconds(active ? 1 : 10))
                 guard let self else { return }
-                self.countActiveTime()
+                if active { self.countActiveTime() }
             }
         }
     }

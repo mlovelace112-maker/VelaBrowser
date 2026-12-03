@@ -7,6 +7,7 @@ struct NewTabPage: View {
     let tab: BrowserTab
     @State private var query = ""
     @State private var isGlowing = false
+    @Environment(\.controlActiveState) private var activeState
 
     var body: some View {
         VStack(spacing: 28) {
@@ -67,11 +68,8 @@ struct NewTabPage: View {
             .glassPanel(cornerRadius: 20)
             // A slow "breathing" glow around the search box.
             .shadow(color: Nightglass.accent.opacity(isGlowing ? 0.28 : 0.06), radius: isGlowing ? 26 : 10)
-            .onAppear {
-                withAnimation(.easeInOut(duration: 3).repeatForever(autoreverses: true)) {
-                    isGlowing = true
-                }
-            }
+            .onAppear { startGlow() }
+            .onChange(of: Energy.shared.allowsDecoration(in: activeState)) { startGlow() }
 
             // Search images or videos instead of the web.
             HStack(spacing: 10) {
@@ -124,6 +122,17 @@ struct NewTabPage: View {
         // A different Bing photo for every new tab (Features/NewTabBackgrounds.swift).
         .background { NewTabBackgroundLayer(tab: tab) }
         .overlay(alignment: .bottom) { NewTabBackgroundControls(tab: tab) }
+    }
+
+    /// The search box "breathes" only in the window you're using and only
+    /// while you can see it. Re-blurring a big shadow 60–120 times a second
+    /// was one of the bigger battery costs of an open New Tab page.
+    private func startGlow() {
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { isGlowing = false }
+        guard Energy.shared.allowsDecoration(in: activeState) else { return }
+        withAnimation(.easeInOut(duration: 3).repeatForever(autoreverses: true)) { isGlowing = true }
     }
 
     private func askClaude() {

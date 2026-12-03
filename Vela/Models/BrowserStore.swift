@@ -60,6 +60,7 @@ final class BrowserStore {
     /// starting. They open as soon as it's ready.
     @ObservationIgnored private var waitingLinks: [URL] = []
     @ObservationIgnored private var historySaveTask: Task<Void, Never>?
+    @ObservationIgnored private var lastSavedSession: Data?
     var bookmarks: [Bookmark] = []
     var history: [HistoryEntry] = []
     /// Pages saved to read later. See PageTools.swift.
@@ -169,7 +170,11 @@ final class BrowserStore {
     // Web panels (SiteTools.swift)
     var webPanels = BrowserStore.loadWebPanels()
     var selectedPanelID: UUID?
-    var isWebPanelVisible = false
+    var isWebPanelVisible = false {
+        didSet { if !isWebPanelVisible { webPanelsHiddenAt = Date() } }
+    }
+    /// When the web panel was last closed (see `releaseHiddenWebPanels`).
+    @ObservationIgnored var webPanelsHiddenAt = Date()
     @ObservationIgnored var panelWebViews: [UUID: WKWebView] = [:]
     @ObservationIgnored var panelCoordinators: [UUID: WebPanelCoordinator] = [:]
 
@@ -832,7 +837,7 @@ final class BrowserStore {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.filterLists.updateIfDue(for: self.privacy, exceptDomains: ContentBlocker.signInDomains)
-                try? await Task.sleep(for: .seconds(6 * 60 * 60))
+                try? await Task.sleep(for: .seconds(6 * 60 * 60), tolerance: .seconds(15 * 60))
             }
         }
     }
@@ -1000,8 +1005,10 @@ final class BrowserStore {
         }
         let usedGroups = groups.filter { group in saved.contains { $0.groupID == group.id } }
         let session = SavedSession(tabs: saved, groups: usedGroups, selected: kept.firstIndex { $0.id == selectedTabID })
-        if let data = try? JSONEncoder().encode(session) {
+        // Runs every minute: only write when something actually changed.
+        if let data = try? JSONEncoder().encode(session), data != lastSavedSession {
             UserDefaults.standard.set(data, forKey: Self.sessionKey)
+            lastSavedSession = data
         }
     }
 
@@ -1031,9 +1038,10 @@ final class BrowserStore {
     private func startTabSleepTimer() {
         Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(60))
+                try? await Task.sleep(for: .seconds(60), tolerance: .seconds(15))
                 guard let self else { return }
                 await self.sleepIdleTabs()
+                self.releaseHiddenWebPanels()
                 self.archiveIdleTabs()
                 self.checkFocus()
                 self.checkWatchedPages()
@@ -1050,7 +1058,10 @@ final class BrowserStore {
     /// you're on, pinned tabs, or tabs playing sound or using the camera.
     func sleepIdleTabs(force: Bool = false) async {
         guard force || tabSleepMinutes > 0 else { return }
-        let cutoff = Date().addingTimeInterval(-Double(tabSleepMinutes) * 60)
+        // On battery, tabs you've left alone go to sleep in half the time
+        // (at least 5 minutes): a sleeping tab uses no power at all.
+        let minutes = Energy.shared.onBattery ? max(5, tabSleepMinutes / 2) : tabSleepMinutes
+        let cutoff = Date().addingTimeInterval(-Double(minutes) * 60)
         var sleptCount = 0
         defer {
             if sleptCount > 0 {

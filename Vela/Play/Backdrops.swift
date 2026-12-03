@@ -20,9 +20,13 @@ struct PlayBackdropLayer: View {
 /// Draws one of the moving backgrounds, at any size.
 struct BackdropPreview: View {
     let backdrop: Backdrop
+    /// Only moves in the window you're using (Energy.swift), at 30 frames a
+    /// second plugged in and 15 on battery. Otherwise it holds still.
+    @Environment(\.controlActiveState) private var activeState
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+        TimelineView(.animation(minimumInterval: Energy.shared.frameInterval(normal: 30),
+                                paused: !Energy.shared.allowsDecoration(in: activeState))) { timeline in
             Canvas { context, size in
                 let t = timeline.date.timeIntervalSinceReferenceDate
                 switch backdrop {

@@ -118,6 +118,8 @@ final class FollowedSites {
         timer = Timer.scheduledTimer(withTimeInterval: 1_800, repeats: true) { _ in
             Task { @MainActor in await FollowedSites.shared.refreshDue() }
         }
+        // Lets macOS line this up with other wake-ups (saves battery).
+        timer?.tolerance = 300
     }
 
     func refreshDue() async {
