@@ -104,6 +104,7 @@ extension BrowserStore {
 
 /// What's inside a quick window: a slim bar and the page.
 struct QuickWindowView: View {
+    @Environment(BrowserStore.self) private var store
     let tab: BrowserTab
     let keep: () -> Void
     let close: () -> Void
@@ -165,6 +166,13 @@ struct QuickWindowView: View {
                     .frame(height: 2)
             }
             WebViewContainer(webView: tab.webView)
+                .overlay(alignment: .topTrailing) {
+                    // "Save password?" for a login typed in this window.
+                    if let prompt = store.passwordPrompt, prompt.tabID == tab.id {
+                        PasswordSaveBanner(prompt: prompt)
+                            .padding(14)
+                    }
+                }
         }
         .background(Button("", action: close).keyboardShortcut("w", modifiers: .command).opacity(0))
     }

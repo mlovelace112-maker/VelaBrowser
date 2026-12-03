@@ -174,6 +174,7 @@ final class BrowserTab: Identifiable {
         coordinator.tab = self
         webView.navigationDelegate = coordinator
         webView.uiDelegate = coordinator
+        (webView as? VelaWebView)?.scriptMessageOwner = coordinator
         // Two mailboxes for messages from page scripts: one in the page's own
         // script world, one in Vela's private world that pages can't reach.
         contentController.add(WeakScriptMessageHandler(coordinator), name: ContentBlocker.messageName)
@@ -213,6 +214,7 @@ final class BrowserTab: Identifiable {
         coordinator.tab = self
         webView.navigationDelegate = coordinator
         webView.uiDelegate = coordinator
+        (webView as? VelaWebView)?.scriptMessageOwner = coordinator
 
         observations = [
             watch(\.title),
@@ -974,6 +976,13 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
     // MARK: Messages from page scripts
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        // A tab opened from this one (a new-tab link or a sign-in pop-up)
+        // shares this tab's mailboxes. Hand its messages to that tab, so its
+        // logins, sound and link checks show up there, not here.
+        if let owner = (message.webView as? VelaWebView)?.scriptMessageOwner, owner !== self {
+            owner.userContentController(userContentController, didReceive: message)
+            return
+        }
         guard let tab, let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
 
         if message.name == ContentBlocker.clientMessageName {
