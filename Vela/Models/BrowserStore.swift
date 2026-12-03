@@ -365,6 +365,7 @@ final class BrowserStore {
         tab.onPopupBlocked = { [weak self, weak tab] url, isPopUnder in
             if let tab { self?.recordBlockedPopup(url, isPopUnder: isPopUnder, in: tab) }
         }
+        tab.onNotice = { [weak self] text in self?.showNotice(text) }
         tab.onDownload = { [weak self, weak tab] download in
             self?.downloadManager.track(download, pageURL: tab?.url, isPrivate: tab?.isPrivate ?? false)
         }

@@ -321,7 +321,7 @@ private struct PasskeyNote: View {
             Image(systemName: "person.badge.key")
                 .foregroundStyle(Nightglass.mutedText)
                 .accessibilityHidden(true)
-            Text("**Passkeys:** macOS only lets browsers that Apple has approved create or use passkeys. Until Vela has that approval, sites will offer a password or another way to sign in, and your existing passkeys stay in Apple's Passwords app.")
+            Text("**Passkeys:** macOS only lets browsers in Apple's paid developer program use passkeys (including iPhone QR codes and security keys). Vela tells sites it has no passkeys, so they offer a password and 2FA code instead, which Vela can fill. For a passkey-only site, use “Open in Safari” on the note that appears. Your passkeys stay safe in Apple's Passwords app.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(Nightglass.mutedText)
                 .fixedSize(horizontal: false, vertical: true)

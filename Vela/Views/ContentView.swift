@@ -272,6 +272,14 @@ private struct PageArea: View {
             }
         }
         .animation(Nightglass.spring, value: store.blockedPopup)
+        .overlay(alignment: .bottom) {
+            if let tab = store.selectedTab, tab.passkeyAsked, store.blockedPopup?.tabID != tab.id {
+                PasskeyToast(tab: tab)
+                    .padding(.bottom, 24)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(Nightglass.spring, value: store.selectedTab?.passkeyAsked)
         .overlay(alignment: .topTrailing) {
             if let tab = store.selectedTab, tab.mediaSearch == nil, store.passwordPrompt?.tabID != tab.id,
                let query = BrowserStore.duckDuckGoQuery(tab.url) {
