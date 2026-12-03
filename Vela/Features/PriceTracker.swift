@@ -165,6 +165,8 @@ final class PriceTracker {
                 if let store { await PriceTracker.shared.checkDue(store: store) }
             }
         }
+        // Lets macOS line this up with other wake-ups (saves battery).
+        timer?.tolerance = 300
     }
 
     func checkDue(store: BrowserStore) async {

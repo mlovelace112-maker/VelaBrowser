@@ -248,7 +248,8 @@ private struct MiniProgress: View {
     let spotify: SpotifyPlayer
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        // Ticks only while music plays (an hour apart is "not at all").
+        TimelineView(.periodic(from: .now, by: spotify.isPlaying ? 1 : 3_600)) { context in
             let duration = max(spotify.track?.duration ?? 1, 1)
             let fraction = min(1, spotify.position(at: context.date) / duration)
             GeometryReader { geometry in

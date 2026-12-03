@@ -78,6 +78,7 @@ struct PlayChip: View {
         .help("Level \(play.level) \(play.levelTitle) · \(play.currentStreak)-day streak. Open Play.")
         .onAppear { startShimmer() }
         .onChange(of: activeState) { startShimmer() }
+        .onChange(of: Energy.shared.allowsDecoration(in: activeState)) { startShimmer() }
     }
 
     /// The glow around the chip turns only while you're using this window,
@@ -86,7 +87,7 @@ struct PlayChip: View {
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) { shimmer = false }
-        guard Appearance.shared.settings.animationsEnabled, activeState == .key else { return }
+        guard Energy.shared.allowsDecoration(in: activeState) else { return }
         withAnimation(.linear(duration: 6).repeatForever(autoreverses: false)) { shimmer = true }
     }
 }

@@ -189,10 +189,18 @@ struct SpotifyBar: View {
 private struct ProgressLine: View {
     let spotify: SpotifyPlayer
     @State private var isHovering = false
+    @Environment(\.controlActiveState) private var activeState
+
+    /// The line only needs to move while music plays and someone can see it.
+    private var isPaused: Bool {
+        !spotify.isPlaying || !Energy.shared.appIsVisible || (activeState != .key && Energy.shared.onBattery)
+    }
 
     var body: some View {
         GeometryReader { geometry in
-            TimelineView(.periodic(from: .now, by: 0.5)) { context in
+            // Once a second, without a sliding animation in between: that
+            // animation kept the bar redrawing every frame while music played.
+            TimelineView(.periodic(from: .now, by: isPaused ? 3_600 : 1)) { context in
                 let duration = max(spotify.track?.duration ?? 1, 1)
                 let fraction = spotify.position(at: context.date) / duration
                 ZStack(alignment: .leading) {
@@ -201,7 +209,6 @@ private struct ProgressLine: View {
                         .fill(LinearGradient(colors: [Nightglass.spotify, Nightglass.accent], startPoint: .leading, endPoint: .trailing))
                         .frame(width: geometry.size.width * fraction)
                         .shadow(color: Nightglass.spotify.opacity(0.6), radius: 3)
-                        .animation(.linear(duration: 0.5), value: fraction)
                 }
             }
             .contentShape(Rectangle().inset(by: -4))

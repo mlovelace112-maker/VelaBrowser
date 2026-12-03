@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Watch battery, Low Power Mode and window visibility (Energy.swift).
+        Energy.shared.start()
         // Set the Dock icon directly from the asset catalog. macOS caches app
         // icons aggressively, so this makes the Vela icon appear right away.
         if let icon = NSImage(named: "VelaIcon") {
@@ -21,9 +23,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Downloads hub clean-up (off unless you pick a number of days), now and daily.
         DownloadHistory.shared.cleanUp()
-        Timer.scheduledTimer(withTimeInterval: 86_400, repeats: true) { _ in
+        let cleanUp = Timer.scheduledTimer(withTimeInterval: 86_400, repeats: true) { _ in
             Task { @MainActor in DownloadHistory.shared.cleanUp() }
         }
+        // Lets macOS run it alongside other wake-ups instead of waking the Mac just for this.
+        cleanUp.tolerance = 3_600
         // New posts on sites you follow, and prices you track.
         FollowedSites.shared.startChecking()
         PriceTracker.shared.startChecking(store: store)

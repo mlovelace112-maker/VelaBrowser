@@ -4,9 +4,11 @@ import SwiftUI
 /// growing on it for every focus quest you finish. Drawn with `Canvas`.
 struct FocusPlanetView: View {
     let plants: [Plant]
+    @Environment(\.controlActiveState) private var activeState
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+        TimelineView(.animation(minimumInterval: Energy.shared.frameInterval(normal: 30),
+                                paused: !Energy.shared.allowsDecoration(in: activeState))) { timeline in
             Canvas { context, size in
                 let t = timeline.date.timeIntervalSinceReferenceDate
                 drawSky(in: &context, size: size, t: t)

@@ -77,6 +77,18 @@ final class SpotifyPlayer {
 
     @ObservationIgnored private var tokens: SpotifyTokens?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored private var activeObserver: NSObjectProtocol?
+
+    /// How long to wait before asking Spotify what's playing again. Often
+    /// while you're using Vela and music plays; much less often when Vela
+    /// is in the background or hidden, where nobody is looking at the bar.
+    /// Every check wakes the Mac's Wi-Fi and processor, so this matters.
+    private var pollInterval: Double {
+        let energy = Energy.shared
+        if !energy.appIsVisible { return isPlaying ? 30 : 120 }
+        if !energy.appIsActive { return isPlaying ? 10 : 45 }
+        return isPlaying ? 4 : 10
+    }
     @ObservationIgnored private(set) var engineView: WKWebView?
     @ObservationIgnored private var bridge: SpotifyBridge?
 
@@ -149,8 +161,20 @@ final class SpotifyPlayer {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.refresh()
-                // Check often while music plays, less often when it doesn't.
-                try? await Task.sleep(for: .seconds(self.isPlaying ? 3 : 8))
+                let wait = self.pollInterval
+                try? await Task.sleep(for: .seconds(wait), tolerance: .seconds(wait / 4))
+            }
+        }
+        // Coming back to Vela: show what's playing right away instead of
+        // waiting for the next (slower, background) check.
+        if activeObserver == nil {
+            activeObserver = NotificationCenter.default.addObserver(
+                forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.isConnected else { return }
+                    await self.refresh()
+                }
             }
         }
         Task { await loadPlaylists() }
