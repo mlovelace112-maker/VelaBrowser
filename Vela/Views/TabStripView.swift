@@ -584,7 +584,7 @@ struct FaviconView: View {
         let host = url?.host()
         Group {
             if host != nil {
-                if let icon = icon ?? host.flatMap { FaviconCache.shared.cached($0) } {
+                if let icon = icon ?? host.flatMap({ FaviconCache.shared.cached($0) }) {
                     Image(nsImage: icon).resizable().interpolation(.high).scaledToFit()
                         // A black logo (GitHub, X, Notion…) would vanish on the
                         // dark glass, so it gets a small light tile behind it.

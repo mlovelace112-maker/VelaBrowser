@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // Remember your tabs for next time (Settings ▸ General ▸ Tabs).
         store.saveSession()
+        store.saveHistory()
         store.activity.save()
         store.play.save()
         store.pageMemory.save()

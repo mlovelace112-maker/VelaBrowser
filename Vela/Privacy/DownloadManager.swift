@@ -258,7 +258,9 @@ final class DownloadManager {
         let ext = (name as NSString).pathExtension
         var candidate = folder.appendingPathComponent(name)
         var number = 2
-        while FileManager.default.fileExists(atPath: candidate.path(percentEncoded: false)) {
+        // Also skip names a download that's still running is about to use.
+        let reserved = Set(itemsByDownload.values.compactMap(\.fileURL))
+        while FileManager.default.fileExists(atPath: candidate.path(percentEncoded: false)) || reserved.contains(candidate) {
             let numbered = ext.isEmpty ? "\(base) (\(number))" : "\(base) (\(number)).\(ext)"
             candidate = folder.appendingPathComponent(numbered)
             number += 1
