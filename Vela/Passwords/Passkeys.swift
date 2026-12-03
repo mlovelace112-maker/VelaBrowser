@@ -1,4 +1,5 @@
 import AppKit
+import Security
 import WebKit
 
 /// Passkeys, and why Vela politely says "not here" to them.
@@ -24,9 +25,18 @@ import WebKit
 /// shows a note with an "Open in Safari" button for sites that only allow
 /// passkeys.
 ///
-/// If Vela ever gets Apple's permission, remove this script and passkeys
-/// will work through macOS like they do in Safari.
+/// Once Apple grants Vela the permission and a release is signed with it,
+/// `isAllowedByApple` turns true, this script switches itself off, and
+/// passkeys go through macOS like they do in Safari. No code change needed.
 enum Passkeys {
+    /// True when this copy of Vela was signed with Apple's passkey permission.
+    static let isAllowedByApple: Bool = {
+        guard let task = SecTaskCreateFromSelf(nil) else { return false }
+        let value = SecTaskCopyValueForEntitlement(
+            task, "com.apple.developer.web-browser.public-key-credential" as CFString, nil)
+        return (value as? Bool) == true
+    }()
+
     static func script() -> WKUserScript {
         let source = """
         (() => {

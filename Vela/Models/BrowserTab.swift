@@ -289,7 +289,7 @@ final class BrowserTab: Identifiable {
         contentController.addUserScript(DarkMode.script())
         contentController.addUserScript(SiteBoosts.shared.script())
         contentController.addUserScript(PasswordScripts.loginScript())
-        contentController.addUserScript(Passkeys.script())
+        if !Passkeys.isAllowedByApple { contentController.addUserScript(Passkeys.script()) }
         if privacy.fingerprintProtection {
             contentController.addUserScript(Fingerprinting.script(shieldsDownSites: privacy.shieldsDownSites, signInSites: privacy.signInSites))
         }
