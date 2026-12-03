@@ -15,7 +15,9 @@ import WebKit
 final class BrowserTab: Identifiable {
     let id = UUID()
     let webView: WKWebView
-    /// Private tabs keep no history, cookies or cache after they close.
+    /// Private tabs keep no history, and each one opened from scratch has its
+    /// own in-memory cookies and cache, gone when the tab (and any tabs
+    /// opened from it) close.
     let isPrivate: Bool
 
     var title = "New Tab"
@@ -804,7 +806,9 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
             // addresses in a row, and those waits added up until some gave up.
             // If Google does flag the address, the page is stopped and the
             // warning covers it before you can type anything.
-            if settings.safeBrowsingEnabled, !isRevisit, !tab.allowedDangerousURLs.contains(url),
+            // Private tabs skip it, so their addresses never go to Google.
+            // (Apple's own fraudulent-site warning still covers them.)
+            if settings.safeBrowsingEnabled, !tab.isPrivate, !isRevisit, !tab.allowedDangerousURLs.contains(url),
                let check = tab.checkThreat {
                 Task { @MainActor [weak tab, weak webView] in
                     guard let threat = await check(url), let tab, let webView else { return }

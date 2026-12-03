@@ -177,7 +177,7 @@ final class PriceTracker {
         guard let product = products.first(where: { $0.id == id }) else { return }
         let containerExists = store.containers.contains { $0.id == product.containerID }
         let dataStore = store.configuration(forContainer: containerExists ? product.containerID : nil).websiteDataStore
-        let value = await PriceReader.read(product.url, script: Self.priceScript, dataStore: dataStore)
+        let value = await PriceReader.read(product.url, script: Self.priceScript, dataStore: dataStore, rules: store.backgroundRuleLists)
         guard let index = products.firstIndex(where: { $0.id == id }) else { return }
         products[index].lastChecked = Date()
         guard let reading = Self.reading(from: value) else {
@@ -245,15 +245,18 @@ final class PriceReader: NSObject, WKNavigationDelegate {
     private var script = ""
     private var continuation: CheckedContinuation<Any?, Never>?
 
-    static func read(_ url: URL, script: String, dataStore: WKWebsiteDataStore) async -> Any? {
+    static func read(_ url: URL, script: String, dataStore: WKWebsiteDataStore, rules: [WKContentRuleList]) async -> Any? {
         let reader = PriceReader()
         reader.script = script
-        return await reader.load(url, dataStore: dataStore)
+        return await reader.load(url, dataStore: dataStore, rules: rules)
     }
 
-    private func load(_ url: URL, dataStore: WKWebsiteDataStore) async -> Any? {
+    private func load(_ url: URL, dataStore: WKWebsiteDataStore, rules: [WKContentRuleList]) async -> Any? {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = dataStore
+        // The shield and ad blocker, so trackers don't run with your cookies
+        // while Vela checks the price in the background.
+        for list in rules { configuration.userContentController.add(list) }
         configuration.applicationNameForUserAgent = SafariIdentity.applicationName
         let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 1280, height: 900), configuration: configuration)
         webView.navigationDelegate = self
