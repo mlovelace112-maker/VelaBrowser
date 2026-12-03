@@ -4,6 +4,16 @@
     <title>Vela</title>
     <description>Updates for the Vela browser</description>
     <item>
+      <title>Vela 1.0-beta.41</title>
+      <pubDate>Thu, 03 Dec 2026 11:28:37 GMT</pubDate>
+      <sparkle:version>41</sparkle:version>
+      <sparkle:shortVersionString>1.0-beta.41</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;p&gt;A beta build with the newest changes.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Notarize releases with Apple when a Developer ID certificate is set up&lt;/li&gt;&lt;/ul&gt;</description>
+      <enclosure url="https://github.com/mlovelace112-maker/VelaBrowser/releases/download/v1.0-beta.41/Vela-1.0-beta.41.zip" sparkle:edSignature="WuwZJgMc9ZGIa6kLzc5lBv68zIvOQ7DOU/uS53dzXjvt5xni86hchlDRhgdPGaRbWrKRkqoXEB9VCpGw2tvhBQ==" length="13444464" type="application/octet-stream" />
+    </item>
+    <item>
       <title>Vela 1.0-beta.40</title>
       <pubDate>Thu, 03 Dec 2026 11:17:19 GMT</pubDate>
       <sparkle:version>40</sparkle:version>
@@ -291,16 +301,6 @@
       <sparkle:channel>beta</sparkle:channel>
       <description>&lt;p&gt;A beta build with the newest changes.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Add clean links, GPC, cookie-banner rejection, per-site Lockdown Mode and lock on sleep&lt;/li&gt;&lt;/ul&gt;</description>
       <enclosure url="https://github.com/mlovelace112-maker/VelaBrowser/releases/download/v1.0-beta.11/Vela-1.0-beta.11.zip" sparkle:edSignature="biWbTXnymlXsU5Pel0Ah6aaenaoj48aQlXx0sqjAhd/FFItpouw9dcUUtWh7pl1OPcqJ4hoYYHkdpo5elwE8CA==" length="6550671" type="application/octet-stream" />
-    </item>
-    <item>
-      <title>Vela 1.0-beta.10</title>
-      <pubDate>Thu, 19 Nov 2026 19:55:34 GMT</pubDate>
-      <sparkle:version>10</sparkle:version>
-      <sparkle:shortVersionString>1.0-beta.10</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <description>&lt;p&gt;A beta build with the newest changes.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Add address bar suggestions from tabs, bookmarks, history and DuckDuckGo&lt;/li&gt;&lt;/ul&gt;</description>
-      <enclosure url="https://github.com/mlovelace112-maker/VelaBrowser/releases/download/v1.0-beta.10/Vela-1.0-beta.10.zip" sparkle:edSignature="Iwi7yHTx5oSvr/DMY1XJ1HPIdJCe7g+EEIM34LsaydkcEXTARbgiZbqdmWtjcQqoVKjdpZfaEWKJvfJSiSlHBA==" length="6513450" type="application/octet-stream" />
     </item>
   </channel>
 </rss>
