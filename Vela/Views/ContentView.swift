@@ -5,6 +5,7 @@ import SwiftUI
 /// Claude → the Spotify bar.
 struct ContentView: View {
     @Environment(BrowserStore.self) private var store
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         @Bindable var store = store
@@ -84,6 +85,7 @@ struct ContentView: View {
         }
         .ignoresSafeArea()
         .background(Nightglass.background)
+        .onAppear { SettingsPane.opener = openSettings }
         .background { KeyboardWatcher() }
         // Tints Vela with the album art while Spotify plays (Play).
         .background { MoodThemeWatcher() }

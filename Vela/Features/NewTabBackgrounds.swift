@@ -504,6 +504,7 @@ struct NewTabBackgroundOptions: View {
     /// The popover version is laid out by hand; Settings uses form rows.
     var compact = false
     @State private var topicsDraft = ""
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         @Bindable var backgrounds = NewTabBackgrounds.shared
@@ -540,7 +541,7 @@ struct NewTabBackgroundOptions: View {
             }
 
             if compact {
-                SettingsLink { Text("More in Settings…") }
+                Button("More in Settings…") { openSettings(.appearance) }
                     .buttonStyle(.link)
                     .font(.caption)
             }
