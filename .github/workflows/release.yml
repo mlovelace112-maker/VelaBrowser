@@ -131,6 +131,53 @@ jobs:
       - name: Check the app's signature
         run: codesign --verify --deep --strict --verbose=2 build/Release/Vela.app
 
+      # Apple checks the signed app for malware and "staples" a ticket to it,
+      # so macOS opens Vela with a normal double-click. Needs a Developer ID
+      # Application certificate (scripts/setup-certificate.sh) and an App
+      # Store Connect API key (scripts/setup-notarization.sh).
+      - name: Notarize with Apple
+        env:
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          AUTHORITY=$(codesign -dvv build/Release/Vela.app 2>&1 | awk -F= '/^Authority=/{print $2; exit}')
+          if [[ -z "$NOTARY_KEY_P8" || "$AUTHORITY" != "Developer ID Application"* ]]; then
+            echo "::notice::Not notarized (needs a Developer ID Application certificate and the NOTARY_* secrets). Signed by: ${AUTHORITY:-nobody}"
+            exit 0
+          fi
+          KEY="$RUNNER_TEMP/notary.p8"
+          echo "$NOTARY_KEY_P8" | base64 --decode > "$KEY"
+          AUTH=(--key "$KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID")
+          notarize() {
+            local result id
+            result=$(xcrun notarytool submit "$1" "${AUTH[@]}" --wait --timeout 30m --output-format json) || true
+            echo "$result"
+            id=$(echo "$result" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)
+            if ! echo "$result" | grep -q '"status" *: *"Accepted"'; then
+              [[ -n "$id" ]] && xcrun notarytool log "$id" "${AUTH[@]}" || true
+              echo "::error::Apple didn't accept $1"
+              rm -f "$KEY"; exit 1
+            fi
+          }
+          # 1. The app itself (sent as a zip), then staple its ticket on.
+          ditto -c -k --keepParent build/Release/Vela.app "$RUNNER_TEMP/notarize.zip"
+          notarize "$RUNNER_TEMP/notarize.zip"
+          xcrun stapler staple build/Release/Vela.app
+          # 2. Re-make the zip (used by updates) and the disk image from the stapled app.
+          rm -f "build/Vela-$VERSION.zip" "build/Vela-$VERSION.dmg"
+          ditto -c -k --keepParent build/Release/Vela.app "build/Vela-$VERSION.zip"
+          mkdir -p build/dmg && ditto build/Release/Vela.app build/dmg/Vela.app && ln -s /Applications build/dmg/Applications
+          hdiutil create -volname "Vela $VERSION" -srcfolder build/dmg -ov -format UDZO "build/Vela-$VERSION.dmg" >/dev/null
+          rm -rf build/dmg
+          # 3. The disk image too, so opening the download doesn't warn either.
+          codesign --force --timestamp --sign "$AUTHORITY" "build/Vela-$VERSION.dmg"
+          notarize "build/Vela-$VERSION.dmg"
+          xcrun stapler staple "build/Vela-$VERSION.dmg"
+          rm -f "$KEY"
+          spctl --assess --type execute --verbose build/Release/Vela.app
+
       - name: Sign the update
         id: sig
         env:
