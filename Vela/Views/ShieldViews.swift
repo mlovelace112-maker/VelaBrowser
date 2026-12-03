@@ -518,3 +518,49 @@ struct AdControls: View {
         }
     }
 }
+
+/// "This site asked for a passkey" at the bottom of the window. Vela can't
+/// use passkeys (see Passkeys.swift), so this points to the password sign-in
+/// or, for passkey-only sites, Safari.
+struct PasskeyToast: View {
+    let tab: BrowserTab
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "person.badge.key")
+                .foregroundStyle(Nightglass.claude)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("This site asked for a passkey")
+                    .font(.system(size: 13, weight: .semibold))
+                Text("Apple only lets approved browsers use passkeys. Choose “password” or “try another way” on the page, or open it in Safari.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Nightglass.mutedText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: 380, alignment: .leading)
+            if let url = tab.url {
+                Button("Open in Safari") {
+                    Passkeys.openInSafari(url)
+                    tab.passkeyAsked = false
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Nightglass.accent)
+                .padding(.horizontal, 10)
+                .frame(height: 26)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.white.opacity(0.18)))
+            }
+            Button { tab.passkeyAsked = false } label: {
+                Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
+            }
+            .buttonStyle(IconButtonStyle(size: 22))
+            .help("Dismiss")
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .glassPanel(cornerRadius: 14)
+        .shadow(color: .black.opacity(0.45), radius: 16, y: 8)
+    }
+}

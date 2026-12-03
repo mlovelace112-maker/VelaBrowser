@@ -110,6 +110,11 @@ final class BrowserTab: Identifiable {
     @ObservationIgnored var onAdBlocked: (@MainActor () -> Void)?
     /// Called when the shield stops a pop-up. The flag is true for a pop-under.
     @ObservationIgnored var onPopupBlocked: (@MainActor (URL?, Bool) -> Void)?
+    /// Set when the page asked for a passkey, which Vela can't use (see
+    /// Passkeys.swift). Shows the "Use a password or open in Safari" note.
+    var passkeyAsked = false
+    /// Shows a short notice over the page, like "Opened in Claude".
+    @ObservationIgnored var onNotice: (@MainActor (String) -> Void)?
     /// Called when a link or page turns into a file download.
     @ObservationIgnored var onDownload: (@MainActor (WKDownload) -> Void)?
     /// Called when the page shows a password box. Passes the website's host.
@@ -284,6 +289,7 @@ final class BrowserTab: Identifiable {
         contentController.addUserScript(DarkMode.script())
         contentController.addUserScript(SiteBoosts.shared.script())
         contentController.addUserScript(PasswordScripts.loginScript())
+        contentController.addUserScript(Passkeys.script())
         if privacy.fingerprintProtection {
             contentController.addUserScript(Fingerprinting.script(shieldsDownSites: privacy.shieldsDownSites, signInSites: privacy.signInSites))
         }
@@ -560,6 +566,13 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         let url = navigationAction.request.url
         let settings = tab.settings()
 
+        // A pop-up that goes straight to an app (claude://, slack://, ...):
+        // hand it to the app instead of opening an empty tab.
+        if let url, ExternalApps.isExternal(url) {
+            openInApp(url, from: webView, tab: tab)
+            return nil
+        }
+
         // Pop-under protection: never open a new tab straight to an ad network.
         if settings.blockingLevel != .off, settings.popUnderProtection, shieldsUp(for: tab, settings),
            let url, let host = url.host(), ContentBlocker.isTracker(host) {
@@ -709,6 +722,18 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         }
 
         let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
+
+        // Sign-in hand-off to a desktop app: the page (or a redirect) sends
+        // you to claude://, slack://, zoommtg:// and so on. WebKit can't show
+        // those, so they go to macOS, which opens the app. A hidden frame may
+        // only do this right after you clicked, so ads can't launch apps.
+        if let url = navigationAction.request.url, ExternalApps.isExternal(url) {
+            let clicked = (webView as? VelaWebView)?.hadRecentUserInput ?? false
+            if isMainFrame || clicked || navigationAction.navigationType == .linkActivated {
+                openInApp(url, from: webView, tab: tab)
+            }
+            return (.cancel, preferences)
+        }
         let pageURL = isMainFrame ? navigationAction.request.url : webView.url
 
         // Focus mode: show "Stay focused" instead of a distracting site.
@@ -854,6 +879,7 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         tab?.resetPageStats()
         tab?.mediaFrames = [:]
         tab?.isPlayingAudio = false
+        tab?.passkeyAsked = false
         // Pop-ups: your per-site choice (Site Settings) or the global switch.
         if let tab {
             tab.setPopupsAllowed(tab.settings().allowsPopups(on: webView.url.map(BrowserStore.siteName)))
@@ -866,6 +892,13 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         guard let tab else { return }
         let error = error as NSError
+        // Backup for app links WebKit refused before Vela could see them
+        // ("The URL can't be shown").
+        if error.domain == "WebKitErrorDomain", error.code == 101,
+           let failed = error.userInfo[NSURLErrorFailingURLErrorKey] as? URL, ExternalApps.isExternal(failed) {
+            openInApp(failed, from: webView, tab: tab)
+            return
+        }
         if LoadError.isHarmless(error) { return }
         if let original = tab.upgradedFrom,
            let failed = error.userInfo[NSURLErrorFailingURLErrorKey] as? URL,
@@ -954,6 +987,8 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
             let address = body["url"] as? String ?? ""
             let isPopUnder = body["popunder"] as? Bool ?? false
             tab.onPopupBlocked?(URL(string: address), isPopUnder)
+        case "passkey":
+            tab.passkeyAsked = true
         default:
             break
         }
@@ -992,6 +1027,12 @@ final class TabCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         default:
             break
         }
+    }
+
+    /// Passes an app's address (claude://...) to macOS. See ExternalApps.swift.
+    private func openInApp(_ url: URL, from webView: WKWebView, tab: BrowserTab) {
+        ExternalApps.open(url, from: webView.url ?? tab.url, in: webView, isPrivate: tab.isPrivate,
+                          onNotice: { [weak tab] text in tab?.onNotice?(text) })
     }
 
     private func shieldsUp(for tab: BrowserTab, _ settings: PrivacySettings) -> Bool {
