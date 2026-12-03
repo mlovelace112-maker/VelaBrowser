@@ -1,8 +1,64 @@
 import SwiftUI
 
-/// The areas of Vela ▸ Settings… (⌘,), in the order the sidebar lists them.
+/// One page of Vela ▸ Settings… (⌘,). Related pages share a sidebar entry
+/// (a `SettingsGroup`) and sit side by side under a switcher at the top.
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, appearance, privacy, security, sites, focus, play, extensions, claude, spotify, shortcuts
+    case general, shortcuts
+    case appearance
+    case privacy, security, sites
+    case claude
+    case spotify
+    case focus, play
+    case extensions
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .shortcuts: "Shortcuts"
+        case .appearance: "Appearance"
+        case .privacy: "Privacy"
+        case .security: "Security"
+        case .sites: "Sites"
+        case .claude: "Claude"
+        case .spotify: "Spotify"
+        case .focus: "Focus"
+        case .play: "Play"
+        case .extensions: "Extensions"
+        }
+    }
+
+    /// The sidebar entry this page lives under.
+    var group: SettingsGroup {
+        switch self {
+        case .general, .shortcuts: .general
+        case .appearance: .appearance
+        case .privacy, .security, .sites: .privacy
+        case .claude: .claude
+        case .spotify: .spotify
+        case .focus, .play: .focusPlay
+        case .extensions: .extensions
+        }
+    }
+
+    /// Where the Settings window remembers which page was open last.
+    static let storageKey = "settingsPane"
+
+    /// Set by the browser window, so code that isn't a view (like the ⌘K
+    /// command list) can open Settings too.
+    @MainActor static var opener: OpenSettingsAction?
+
+    /// Opens Settings at this page.
+    @MainActor func open() {
+        UserDefaults.standard.set(rawValue, forKey: Self.storageKey)
+        Self.opener?.callAsFunction()
+    }
+}
+
+/// The entries in the Settings sidebar, top to bottom.
+enum SettingsGroup: String, CaseIterable, Identifiable {
+    case general, appearance, privacy, claude, spotify, focusPlay, extensions
 
     var id: Self { self }
 
@@ -10,15 +66,11 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general: "General"
         case .appearance: "Appearance"
-        case .privacy: "Privacy"
-        case .security: "Security"
-        case .sites: "Sites"
-        case .focus: "Focus"
-        case .play: "Play"
-        case .extensions: "Extensions"
+        case .privacy: "Privacy & Security"
         case .claude: "Claude"
         case .spotify: "Spotify"
-        case .shortcuts: "Shortcuts"
+        case .focusPlay: "Focus & Play"
+        case .extensions: "Extensions"
         }
     }
 
@@ -27,84 +79,84 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general: "gearshape"
         case .appearance: "paintpalette"
         case .privacy: "hand.raised"
-        case .security: "lock.shield"
-        case .sites: "globe"
-        case .focus: "leaf"
-        case .play: "sparkles"
-        case .extensions: "puzzlepiece.extension"
         case .claude: "sparkle"
         case .spotify: "music.note"
-        case .shortcuts: "keyboard"
+        case .focusPlay: "leaf"
+        case .extensions: "puzzlepiece.extension"
         }
     }
 
-    /// Where the Settings window remembers which area was open last.
-    static let storageKey = "settingsPane"
-
-    /// Set by the browser window, so code that isn't a view (like the ⌘K
-    /// command list) can open Settings too.
-    @MainActor static var opener: OpenSettingsAction?
-
-    /// Opens Settings at this area.
-    @MainActor func open() {
-        UserDefaults.standard.set(rawValue, forKey: Self.storageKey)
-        Self.opener?.callAsFunction()
-    }
+    /// The pages under this entry, in switcher order.
+    var panes: [SettingsPane] { SettingsPane.allCases.filter { $0.group == self } }
 }
 
 extension OpenSettingsAction {
-    /// `openSettings(.spotify)`: opens Settings straight at one area.
+    /// `openSettings(.spotify)`: opens Settings straight at one page.
     @MainActor func callAsFunction(_ pane: SettingsPane) {
         UserDefaults.standard.set(pane.rawValue, forKey: SettingsPane.storageKey)
         callAsFunction()
     }
 }
 
-/// Vela ▸ Settings… (⌘,): a sidebar of areas on the left, the chosen one on
-/// the right, like System Settings.
+/// Vela ▸ Settings… (⌘,): a sidebar on the left, the chosen area on the
+/// right, like System Settings.
 ///
-/// This used to be a row of tabs across the top. With eleven areas the row
-/// was wider than the window, so macOS hid the last ones (Claude, Spotify,
-/// Shortcuts) behind a small » button that was easy to miss. A sidebar has
-/// room for all of them, and for more later.
+/// This used to be eleven tabs across the top. They were wider than the
+/// window, so macOS hid the last ones (Claude, Spotify, Shortcuts) behind a
+/// small » button that was easy to miss. Now there are seven sidebar entries;
+/// entries with more than one page (General, Privacy & Security, Focus & Play)
+/// show a switcher at the top.
 struct SettingsView: View {
     @AppStorage(SettingsPane.storageKey) private var pane: SettingsPane = .general
 
     var body: some View {
         HStack(spacing: 0) {
-            List(SettingsPane.allCases, selection: Binding<SettingsPane?>(
-                get: { pane },
-                set: { if let new = $0 { pane = new } }
-            )) { item in
-                Label(item.title, systemImage: item.icon)
-                    .tag(item)
+            List(SettingsGroup.allCases, selection: Binding<SettingsGroup?>(
+                get: { pane.group },
+                set: { if let group = $0, group != pane.group { pane = group.panes[0] } }
+            )) { group in
+                Label(group.title, systemImage: group.icon)
+                    .tag(group)
             }
             .listStyle(.sidebar)
-            .frame(width: 180)
+            .frame(width: 190)
 
             Divider()
 
-            detail
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .id(pane)
+            VStack(spacing: 0) {
+                let pages = pane.group.panes
+                if pages.count > 1 {
+                    Picker("Page", selection: $pane) {
+                        ForEach(pages) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .padding(.top, 14)
+                    .padding(.bottom, 2)
+                }
+                detail
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .id(pane)
+            }
         }
-        .frame(width: 760, height: 580)
-        .navigationTitle(pane.title)
+        .frame(width: 760, height: 600)
+        .navigationTitle(pane.group.title)
     }
 
     @ViewBuilder private var detail: some View {
         switch pane {
         case .general: GeneralSettingsTab()
+        case .shortcuts: ShortcutSettingsTab()
         case .appearance: AppearanceSettingsTab()
         case .privacy: PrivacySettingsTab()
         case .security: SecuritySettingsTab()
         case .sites: SiteSettingsList()
+        case .claude: ClaudeSettingsTab()
+        case .spotify: SpotifySettingsTab()
         case .focus: FocusSettingsTab()
         case .play: PlaySettingsTab()
         case .extensions: ExtensionSettingsTab()
-        case .claude: ClaudeSettingsTab()
-        case .spotify: SpotifySettingsTab()
-        case .shortcuts: ShortcutSettingsTab()
         }
     }
 }
