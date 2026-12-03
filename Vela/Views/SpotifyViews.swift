@@ -6,6 +6,7 @@ import WebKit
 /// song, play controls, a progress line, your library and devices.
 struct SpotifyBar: View {
     @Environment(BrowserStore.self) private var store
+    @Environment(\.openSettings) private var openSettings
     @State private var isLibraryOpen = false
     @State private var isDevicesOpen = false
 
@@ -167,7 +168,7 @@ struct SpotifyBar: View {
             }
             Spacer()
             if spotify.clientID.isEmpty {
-                SettingsLink { Text("Open Settings") }
+                Button("Open Settings") { openSettings(.spotify) }
             } else {
                 Button(spotify.isConnecting ? "Connecting…" : "Connect Spotify") {
                     Task { await spotify.connect() }

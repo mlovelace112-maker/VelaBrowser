@@ -302,9 +302,7 @@ enum CommandSearch {
             command("Show Downloads", "arrow.down.circle", "files downloaded hub clean up") { DownloadHistory.shared.isHubVisible = true },
             command("Boost This Site", "wand.and.stars", "custom style css font colors hide element") { store.editBoostForCurrentSite() },
             command("Highlights & Notes", "highlighter", "annotations marked passages") { store.isHighlightsVisible = true },
-            command("Keyboard Shortcuts", "keyboard", "keys customize hotkeys") {
-                NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-            },
+            command("Keyboard Shortcuts", "keyboard", "keys customize hotkeys") { SettingsPane.shortcuts.open() },
             command(store.isSidebarVisible ? "Hide Sidebar" : "Show Sidebar", "sidebar.left") { store.isSidebarVisible.toggle() },
             command("Group Similar Tabs", "square.stack.3d.up", "organize") { store.groupSimilarTabs() },
             command(store.verticalTabs ? "Horizontal Tabs" : "Vertical Tabs", "sidebar.squares.left", "layout") { store.verticalTabs.toggle() },
@@ -312,9 +310,9 @@ enum CommandSearch {
             command("Passwords", "key", "logins") { store.isPasswordsVisible = true },
             command("Manage Cookies and Site Data", "list.bullet.rectangle", "cookies") { store.isCookieManagerVisible = true },
             command("Site Settings", "globe", "permissions") { store.isSiteSettingsVisible = true },
-            command("Settings", "gearshape", "preferences") {
-                NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-            },
+            command("Settings", "gearshape", "preferences") { SettingsPane.opener?.callAsFunction() },
+            command("Claude Settings", "sparkle", "api key model anthropic") { SettingsPane.claude.open() },
+            command("Spotify Settings", "music.note", "connect sign in client id music") { SettingsPane.spotify.open() },
             command("Check for Updates", "arrow.down.circle", "update") { Updater.shared.checkNow() },
             command(store.isWebPanelVisible ? "Hide Web Panels" : "Show Web Panels", "rectangle.righthalf.inset.filled", "calendar gmail sidebar") {
                 store.toggleWebPanels()

@@ -49,6 +49,7 @@ struct FocusBlockedView: View {
 /// The focus timer and the web panels button, next to Claude in the toolbar.
 struct SiteToolbarItems: View {
     @Environment(BrowserStore.self) private var store
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         // Refreshes the "23m left" countdown twice a minute.
@@ -56,7 +57,7 @@ struct SiteToolbarItems: View {
             if let status = store.focusStatus {
                 Menu {
                     Button("Turn Off Focus Mode") { store.stopFocus() }
-                    Button("Focus Settings…") { openSettings() }
+                    Button("Focus Settings…") { openSettings(.focus) }
                 } label: {
                     Label(status, systemImage: "leaf.fill")
                         .font(.system(size: 11.5, weight: .semibold))
@@ -78,10 +79,6 @@ struct SiteToolbarItems: View {
         }
         .buttonStyle(IconButtonStyle())
         .help("Web Panels: Calendar, Gmail and more (⌃⌘P)")
-    }
-
-    private func openSettings() {
-        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
     }
 }
 

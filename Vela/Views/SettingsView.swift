@@ -1,33 +1,163 @@
 import SwiftUI
 
-/// Vela ▸ Settings… (⌘,), with a tab for each area.
-struct SettingsView: View {
-    var body: some View {
-        TabView {
-            GeneralSettingsTab()
-                .tabItem { Label("General", systemImage: "gearshape") }
-            AppearanceSettingsTab()
-                .tabItem { Label("Appearance", systemImage: "paintpalette") }
-            PrivacySettingsTab()
-                .tabItem { Label("Privacy", systemImage: "hand.raised") }
-            SecuritySettingsTab()
-                .tabItem { Label("Security", systemImage: "lock.shield") }
-            SiteSettingsList()
-                .tabItem { Label("Sites", systemImage: "globe") }
-            FocusSettingsTab()
-                .tabItem { Label("Focus", systemImage: "leaf") }
-            PlaySettingsTab()
-                .tabItem { Label("Play", systemImage: "sparkles") }
-            ExtensionSettingsTab()
-                .tabItem { Label("Extensions", systemImage: "puzzlepiece.extension") }
-            ClaudeSettingsTab()
-                .tabItem { Label("Claude", systemImage: "sparkle") }
-            SpotifySettingsTab()
-                .tabItem { Label("Spotify", systemImage: "music.note") }
-            ShortcutSettingsTab()
-                .tabItem { Label("Shortcuts", systemImage: "keyboard") }
+/// One page of Vela ▸ Settings… (⌘,). Related pages share a sidebar entry
+/// (a `SettingsGroup`) and sit side by side under a switcher at the top.
+enum SettingsPane: String, CaseIterable, Identifiable {
+    case general, shortcuts
+    case appearance
+    case privacy, security, sites
+    case claude
+    case spotify
+    case focus, play
+    case extensions
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .shortcuts: "Shortcuts"
+        case .appearance: "Appearance"
+        case .privacy: "Privacy"
+        case .security: "Security"
+        case .sites: "Sites"
+        case .claude: "Claude"
+        case .spotify: "Spotify"
+        case .focus: "Focus"
+        case .play: "Play"
+        case .extensions: "Extensions"
         }
-        .frame(width: 560, height: 560)
+    }
+
+    /// The sidebar entry this page lives under.
+    var group: SettingsGroup {
+        switch self {
+        case .general, .shortcuts: .general
+        case .appearance: .appearance
+        case .privacy, .security, .sites: .privacy
+        case .claude: .claude
+        case .spotify: .spotify
+        case .focus, .play: .focusPlay
+        case .extensions: .extensions
+        }
+    }
+
+    /// Where the Settings window remembers which page was open last.
+    static let storageKey = "settingsPane"
+
+    /// Set by the browser window, so code that isn't a view (like the ⌘K
+    /// command list) can open Settings too.
+    @MainActor static var opener: OpenSettingsAction?
+
+    /// Opens Settings at this page.
+    @MainActor func open() {
+        UserDefaults.standard.set(rawValue, forKey: Self.storageKey)
+        Self.opener?.callAsFunction()
+    }
+}
+
+/// The entries in the Settings sidebar, top to bottom.
+enum SettingsGroup: String, CaseIterable, Identifiable {
+    case general, appearance, privacy, claude, spotify, focusPlay, extensions
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .appearance: "Appearance"
+        case .privacy: "Privacy & Security"
+        case .claude: "Claude"
+        case .spotify: "Spotify"
+        case .focusPlay: "Focus & Play"
+        case .extensions: "Extensions"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .general: "gearshape"
+        case .appearance: "paintpalette"
+        case .privacy: "hand.raised"
+        case .claude: "sparkle"
+        case .spotify: "music.note"
+        case .focusPlay: "leaf"
+        case .extensions: "puzzlepiece.extension"
+        }
+    }
+
+    /// The pages under this entry, in switcher order.
+    var panes: [SettingsPane] { SettingsPane.allCases.filter { $0.group == self } }
+}
+
+extension OpenSettingsAction {
+    /// `openSettings(.spotify)`: opens Settings straight at one page.
+    @MainActor func callAsFunction(_ pane: SettingsPane) {
+        UserDefaults.standard.set(pane.rawValue, forKey: SettingsPane.storageKey)
+        callAsFunction()
+    }
+}
+
+/// Vela ▸ Settings… (⌘,): a sidebar on the left, the chosen area on the
+/// right, like System Settings.
+///
+/// This used to be eleven tabs across the top. They were wider than the
+/// window, so macOS hid the last ones (Claude, Spotify, Shortcuts) behind a
+/// small » button that was easy to miss. Now there are seven sidebar entries;
+/// entries with more than one page (General, Privacy & Security, Focus & Play)
+/// show a switcher at the top.
+struct SettingsView: View {
+    @AppStorage(SettingsPane.storageKey) private var pane: SettingsPane = .general
+
+    var body: some View {
+        HStack(spacing: 0) {
+            List(SettingsGroup.allCases, selection: Binding<SettingsGroup?>(
+                get: { pane.group },
+                set: { if let group = $0, group != pane.group { pane = group.panes[0] } }
+            )) { group in
+                Label(group.title, systemImage: group.icon)
+                    .tag(group)
+            }
+            .listStyle(.sidebar)
+            .frame(width: 190)
+
+            Divider()
+
+            VStack(spacing: 0) {
+                let pages = pane.group.panes
+                if pages.count > 1 {
+                    Picker("Page", selection: $pane) {
+                        ForEach(pages) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .padding(.top, 14)
+                    .padding(.bottom, 2)
+                }
+                detail
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .id(pane)
+            }
+        }
+        .frame(width: 760, height: 600)
+        .navigationTitle(pane.group.title)
+    }
+
+    @ViewBuilder private var detail: some View {
+        switch pane {
+        case .general: GeneralSettingsTab()
+        case .shortcuts: ShortcutSettingsTab()
+        case .appearance: AppearanceSettingsTab()
+        case .privacy: PrivacySettingsTab()
+        case .security: SecuritySettingsTab()
+        case .sites: SiteSettingsList()
+        case .claude: ClaudeSettingsTab()
+        case .spotify: SpotifySettingsTab()
+        case .focus: FocusSettingsTab()
+        case .play: PlaySettingsTab()
+        case .extensions: ExtensionSettingsTab()
+        }
     }
 }
 
