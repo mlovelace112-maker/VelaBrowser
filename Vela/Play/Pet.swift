@@ -9,7 +9,7 @@ import SwiftUI
 /// you step away or Vela puts tabs to sleep. Click Pip for a little hello.
 ///
 /// Pip is drawn with `Canvas` (shapes, no images), and `TimelineView`
-/// redraws it about 12 times a second (6 on battery) so it can breathe and
+/// redraws it about 8 times a second (4 on battery) so it can breathe and
 /// blink, only while Vela's window is the one you're using and can be seen.
 /// Battery saver and Low Power Mode stop it (see App/Energy.swift).
 struct PetView: View {
@@ -23,7 +23,7 @@ struct PetView: View {
     var body: some View {
         // The mood is worked out on every frame, so Pip notices when you
         // step away even if nothing else in the window changes.
-        TimelineView(.animation(minimumInterval: Energy.shared.frameInterval(normal: 12),
+        TimelineView(.animation(minimumInterval: Energy.shared.frameInterval(normal: 8),
                                 paused: !Energy.shared.allowsDecoration(in: activeState))) { timeline in
             let mood = currentMood
             let event = play.petEvent

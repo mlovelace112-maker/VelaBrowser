@@ -309,12 +309,17 @@ enum PasswordScripts {
             if (timer) return;
             timer = setTimeout(() => {
               timer = null;
+              // Busy pages and ads change all the time. Checking whether a
+              // box is visible makes the page measure itself, so first do
+              // the cheap check: no password box at all means nothing to do.
+              if (announced && !document.querySelector('input[type="password"]')) return;
+              if (!announced && !document.querySelector('input')) return;
               // Single-page sites swap the email box for a password box
               // without loading a new page: announce that as a new form.
               const pw = passwordField();
               if (pw && !pw.__velaSeen) { pw.__velaSeen = true; announced = false; }
               announce();
-            }, 500);
+            }, 1000);
           }).observe(document.documentElement, { childList: true, subtree: true });
         })();
         """
