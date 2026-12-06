@@ -15,7 +15,21 @@ enum DarkMode {
     static let enabledKey = "vela.darkMode"
     static let offSitesKey = "vela.darkModeOffSites"
 
-    static var isEnabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
+    /// Set once Vela has switched dark mode off for everyone (Dec 2026).
+    static let defaultOffKey = "vela.darkModeDefaultOff"
+
+    /// Off unless you turn it on. Darkening a site lays a color filter over
+    /// the whole page, which makes the graphics chip work harder while you
+    /// scroll or watch video. It used to start on; the first launch of this
+    /// version turns it off once, and after that your choice sticks.
+    static var isEnabled: Bool {
+        let defaults = UserDefaults.standard
+        if !defaults.bool(forKey: defaultOffKey) {
+            defaults.set(true, forKey: defaultOffKey)
+            defaults.set(false, forKey: enabledKey)
+        }
+        return defaults.object(forKey: enabledKey) as? Bool ?? false
+    }
     static var offSites: Set<String> { Set(UserDefaults.standard.stringArray(forKey: offSitesKey) ?? []) }
 
     static func script() -> WKUserScript {
