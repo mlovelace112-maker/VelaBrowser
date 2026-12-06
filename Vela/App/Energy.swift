@@ -19,6 +19,8 @@ final class Energy {
 
     /// The Mac is running on its battery (not plugged in).
     private(set) var onBattery = false
+    /// How full the battery is, 0–100 (nil on a Mac without one).
+    private(set) var batteryPercent: Int?
     /// macOS Low Power Mode is on (System Settings ▸ Battery).
     private(set) var lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// Vela is the app in front.
@@ -31,6 +33,7 @@ final class Energy {
 
     private init() {
         onBattery = Self.readOnBattery()
+        batteryPercent = Self.readBatteryPercent()
         let center = NotificationCenter.default
         center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { Energy.shared.appIsActive = true }
@@ -51,7 +54,10 @@ final class Energy {
         // macOS tells us when the Mac is plugged in or unplugged.
         if let source = IOPSNotificationCreateRunLoopSource({ _ in
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { Energy.shared.onBattery = Energy.readOnBattery() }
+                MainActor.assumeIsolated {
+                    Energy.shared.onBattery = Energy.readOnBattery()
+                    Energy.shared.batteryPercent = Energy.readBatteryPercent()
+                }
             }
         }, nil)?.takeRetainedValue() {
             CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
@@ -68,11 +74,59 @@ final class Energy {
         return (type as String) == kIOPSBatteryPowerValue
     }
 
-    /// Settings ▸ Appearance ▸ Battery saver, or macOS Low Power Mode, while
-    /// on battery: no decorative animation at all.
-    var savingHard: Bool {
-        lowPowerMode || (onBattery && Appearance.shared.settings.batterySaver == true)
+    /// Below this much battery (while unplugged), Lean mode turns on even
+    /// when the setting is Off.
+    static let lowBatteryPercent = 30
+
+    private static func readBatteryPercent() -> Int? {
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
+        for source in list {
+            guard let description = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any],
+                  let current = description[kIOPSCurrentCapacityKey] as? Int,
+                  let max = description[kIOPSMaxCapacityKey] as? Int, max > 0 else { continue }
+            return current * 100 / max
+        }
+        return nil
     }
+
+    /// The battery is low (30% or less) and the Mac is unplugged.
+    var batteryIsLow: Bool {
+        onBattery && (batteryPercent ?? 100) <= Self.lowBatteryPercent
+    }
+
+    /// Lean mode (Settings ▸ Appearance ▸ Lean mode) is on right now: Vela
+    /// drops its costly looks to save battery and memory. On while unplugged
+    /// by default, or always, and always while macOS Low Power Mode is on or
+    /// the battery is at 30% or less.
+    ///
+    /// What it changes, and what each costs when it's not lean:
+    /// - Frosted glass → solid dark color. Live blur makes WindowServer
+    ///   redraw what's behind the window whenever anything under it moves.
+    /// - Every decorative animation stops (glows, Play chip, backgrounds).
+    /// - Pip leaves the toolbar.
+    /// - New Tab shows no photo: nothing to download or hold in memory.
+    /// - Hovering a tab shows no page picture.
+    /// - Tabs you leave alone sleep after 5 minutes.
+    /// The first three can be kept with the "Keep" switches in Settings.
+    var isLean: Bool {
+        if lowPowerMode || batteryIsLow { return true }
+        switch Appearance.shared.settings.lean {
+        case .off: return false
+        case .onBattery: return onBattery
+        case .always: return true
+        }
+    }
+
+    /// Lean and you didn't keep the frosted glass.
+    var dropsGlass: Bool { isLean && Appearance.shared.settings.leanKeepsGlass != true }
+    /// Lean and you didn't keep Pip.
+    var hidesPip: Bool { isLean && Appearance.shared.settings.leanKeepsPip != true }
+    /// Lean and you didn't keep the New Tab photo.
+    var dropsNewTabPhoto: Bool { isLean && Appearance.shared.settings.leanKeepsNewTabPhoto != true }
+
+    /// No decorative animation at all.
+    var savingHard: Bool { isLean }
 
     /// Whether decorative animations (glows, moving backgrounds, Pip) should
     /// run in a window whose state is `windowState`. Only in the window
@@ -80,6 +134,13 @@ final class Energy {
     func allowsDecoration(in windowState: ControlActiveState) -> Bool {
         Appearance.shared.settings.animationsEnabled
             && windowState == .key && appIsActive && appIsVisible && !savingHard
+    }
+
+    /// How long a tab you've left alone stays awake, in minutes, given your
+    /// setting (`chosen`, 0 = never). Lean: 5 minutes. On battery: half.
+    func tabSleepMinutes(chosen: Int) -> Int {
+        if isLean { return min(5, chosen) }
+        return onBattery ? max(5, chosen / 2) : chosen
     }
 
     /// How often a decorative animation should redraw: `normal` frames per

@@ -138,7 +138,8 @@ final class NewTabBackgrounds {
     // MARK: Asking for photos
 
     func isOn(for tab: BrowserTab) -> Bool {
-        settings.source != .off && (!tab.isPrivate || settings.inPrivateTabs)
+        // Lean mode: no photo, so nothing to download or keep in memory.
+        settings.source != .off && (!tab.isPrivate || settings.inPrivateTabs) && !Energy.shared.dropsNewTabPhoto
     }
 
     /// Called when a New Tab page appears. Gives the tab a photo if it has none.

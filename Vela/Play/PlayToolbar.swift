@@ -8,7 +8,8 @@ struct PlayToolbarItems: View {
     var body: some View {
         if play.isOn {
             HStack(spacing: 2) {
-                if play.settings.showPet {
+                // Lean mode sends Pip away (unless you kept Pip).
+                if play.settings.showPet && !Energy.shared.hidesPip {
                     PetToolbarItem()
                 }
                 PlayChip()

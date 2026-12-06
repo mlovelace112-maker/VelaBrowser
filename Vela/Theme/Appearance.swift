@@ -45,6 +45,19 @@ struct Theme: Identifiable, Equatable {
     ]
 }
 
+/// When Lean mode turns on: never, while the Mac is unplugged, or always.
+enum LeanMode: String, Codable, CaseIterable {
+    case off, onBattery, always
+
+    var title: String {
+        switch self {
+        case .off: "Off"
+        case .onBattery: "On battery"
+        case .always: "Always"
+        }
+    }
+}
+
 /// Everything you can customize about how Vela looks. Saved between launches.
 struct AppearanceSettings: Codable, Equatable {
     var themeID = "nightglass"
@@ -53,9 +66,20 @@ struct AppearanceSettings: Codable, Equatable {
     /// How strong the colored glows behind the glass are, 0 to 1.
     var glowIntensity = 1.0
     var animationsEnabled = true
-    /// Battery saver: no decorative animation at all while the Mac is
-    /// unplugged (nil = off). See Energy.swift.
+    /// The old Battery saver switch (Dec 3). Lean mode replaced it; kept so
+    /// saved settings still load. See `lean`.
     var batterySaver: Bool?
+    /// When Lean mode is on (nil = On battery). See App/Energy.swift.
+    var leanMode: LeanMode?
+    /// Things you chose to keep while Lean mode is on (nil = drop them).
+    var leanKeepsGlass: Bool?
+    var leanKeepsNewTabPhoto: Bool?
+    var leanKeepsPip: Bool?
+
+    /// When Lean mode is on. Every new setting here is optional, because
+    /// this struct has no custom decoder: a non-optional field would make
+    /// older saved settings fail to load and reset.
+    var lean: LeanMode { leanMode ?? .onBattery }
     /// Your own glow colors, replacing the theme's (nil = use the theme's).
     var customGlowTop: UInt32?
     var customGlowBottom: UInt32?

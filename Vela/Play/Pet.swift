@@ -15,7 +15,7 @@ import SwiftUI
 /// that breathed nonstop kept the Mac's processor busy (measured Dec 6:
 /// about 45% of the main thread). While still, Pip redraws every 30 seconds
 /// so it can notice when you step away. Moving is also limited to the window
-/// you're using, and Battery saver and Low Power Mode stop it (see
+/// you're using, and Lean mode stops it (see
 /// App/Energy.swift).
 struct PetView: View {
     @Environment(BrowserStore.self) private var store

@@ -381,7 +381,9 @@ struct TabChip: View {
             showsPreview = false
             return
         }
-        let showsPictures = UserDefaults.standard.object(forKey: "vela.tabPreviews") as? Bool ?? true
+        // Lean mode: no picture (taking one makes the page draw itself again).
+        let showsPictures = (UserDefaults.standard.object(forKey: "vela.tabPreviews") as? Bool ?? true)
+            && !Energy.shared.isLean
         previewTask = Task {
             // A sleeping tab starts loading while you hover, so clicking it
             // doesn't mean waiting for the whole page.

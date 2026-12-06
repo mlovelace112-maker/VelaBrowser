@@ -51,6 +51,9 @@ struct ToolbarView: View {
 
                 ShieldButton(tab: tab)
 
+                // A leaf while Lean mode is saving battery.
+                LeanModeIndicator()
+
                 // Pip and your level and streak (Play).
                 PlayToolbarItems()
 

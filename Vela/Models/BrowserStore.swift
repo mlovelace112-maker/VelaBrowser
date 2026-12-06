@@ -1062,8 +1062,9 @@ final class BrowserStore {
     func sleepIdleTabs(force: Bool = false) async {
         guard force || tabSleepMinutes > 0 else { return }
         // On battery, tabs you've left alone go to sleep in half the time
-        // (at least 5 minutes): a sleeping tab uses no power at all.
-        let minutes = Energy.shared.onBattery ? max(5, tabSleepMinutes / 2) : tabSleepMinutes
+        // (at least 5 minutes), and after 5 in Lean mode: a sleeping tab uses
+        // no power at all.
+        let minutes = force ? tabSleepMinutes : Energy.shared.tabSleepMinutes(chosen: tabSleepMinutes)
         let cutoff = Date().addingTimeInterval(-Double(minutes) * 60)
         var sleptCount = 0
         defer {

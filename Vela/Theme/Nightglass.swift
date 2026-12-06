@@ -56,9 +56,33 @@ extension Color {
     }
 }
 
+/// The frosted toolbar and panel background: real macOS window blur, or
+/// plain dark color while Lean mode is on (blur keeps WindowServer busy
+/// redrawing whatever is behind the window).
+struct VisualEffectBackground: View {
+    var material: NSVisualEffectView.Material = .hudWindow
+    var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
+
+    var body: some View {
+        if Energy.shared.dropsGlass {
+            LeanGlass()
+        } else {
+            LiveBlur(material: material, blendingMode: blendingMode)
+        }
+    }
+}
+
+/// What Lean mode shows instead of frosted glass: the theme's dark color,
+/// lifted a touch so panels still stand out from the page.
+struct LeanGlass: View {
+    var body: some View {
+        Nightglass.background.overlay(Color.white.opacity(0.05))
+    }
+}
+
 /// Real macOS window blur (what you see through the frosted toolbar).
 /// `NSViewRepresentable` is how SwiftUI borrows an older AppKit view.
-struct VisualEffectBackground: NSViewRepresentable {
+private struct LiveBlur: NSViewRepresentable {
     var material: NSVisualEffectView.Material = .hudWindow
     var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
 
@@ -111,7 +135,13 @@ extension View {
     func glassPanel(cornerRadius: CGFloat = 12) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         return self
-            .background(.ultraThinMaterial, in: shape)
+            .background {
+                if Energy.shared.dropsGlass {
+                    LeanGlass().clipShape(shape)
+                } else {
+                    shape.fill(.ultraThinMaterial)
+                }
+            }
             .overlay(shape.strokeBorder(Nightglass.stroke))
     }
 }
