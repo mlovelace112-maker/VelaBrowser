@@ -4,6 +4,16 @@
     <title>Vela</title>
     <description>Updates for the Vela browser</description>
     <item>
+      <title>Vela 1.0-beta.53</title>
+      <pubDate>Sun, 06 Dec 2026 22:47:10 GMT</pubDate>
+      <sparkle:version>53</sparkle:version>
+      <sparkle:shortVersionString>1.0-beta.53</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;p&gt;A beta build with the newest changes.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Lean mode: a lighter Vela on battery (#56)&lt;/li&gt;&lt;/ul&gt;</description>
+      <enclosure url="https://github.com/mlovelace112-maker/VelaBrowser/releases/download/v1.0-beta.53/Vela-1.0-beta.53.zip" sparkle:edSignature="BMATwtNefncRu9BM835PFFlTp9Ea9l+hYrfMlQxe7L5GCDNaimaRuw5vjb+bnwgOhbWXyyHQa0MHzNIR1Fd9AA==" length="13619470" type="application/octet-stream" />
+    </item>
+    <item>
       <title>Vela 1.0-beta.52</title>
       <pubDate>Sun, 06 Dec 2026 22:22:09 GMT</pubDate>
       <sparkle:version>52</sparkle:version>
@@ -291,16 +301,6 @@
       <sparkle:channel>beta</sparkle:channel>
       <description>&lt;p&gt;A beta build with the newest changes.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Split the address bar view so it compiles quickly&lt;/li&gt;&lt;li&gt;Close address suggestions on outside clicks and Esc&lt;/li&gt;&lt;/ul&gt;</description>
       <enclosure url="https://github.com/mlovelace112-maker/VelaBrowser/releases/download/v1.0-beta.17/Vela-1.0-beta.17.zip" sparkle:edSignature="g7yrqcJ2Hu+S8S2RdYbrLUSNFSmOkvhEEYA2SjvJpJo4L9Ma8NTmK1Y6jCZTt2i8Mzk44WiPMtijOtI/mvRWAg==" length="7113188" type="application/octet-stream" />
-    </item>
-    <item>
-      <title>Vela 1.0-beta.16</title>
-      <pubDate>Thu, 19 Nov 2026 21:31:13 GMT</pubDate>
-      <sparkle:version>16</sparkle:version>
-      <sparkle:shortVersionString>1.0-beta.16</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <description>&lt;p&gt;A beta build with the newest changes.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Make the shield panel scroll instead of running off the screen&lt;/li&gt;&lt;/ul&gt;</description>
-      <enclosure url="https://github.com/mlovelace112-maker/VelaBrowser/releases/download/v1.0-beta.16/Vela-1.0-beta.16.zip" sparkle:edSignature="ijo0BRpqvfQP+KNPd2TUjdUSNLjdQKShQTPyDmr5vRSILGVpAewtYRQqXM7tfttztaFOsmLeFAJQl6+LcVhlBw==" length="7100489" type="application/octet-stream" />
     </item>
   </channel>
 </rss>
