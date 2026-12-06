@@ -23,7 +23,9 @@ struct PlayToolbarItems: View {
 struct PlayChip: View {
     private var play: Play { Play.shared }
     @State private var isHovering = false
-    @State private var shimmer = false
+    /// The rainbow border's angle. It turns once when you point at the chip
+    /// or level up, then holds still.
+    @State private var spin = 0.0
     @Environment(\.controlActiveState) private var activeState
 
     var body: some View {
@@ -65,30 +67,29 @@ struct PlayChip: View {
             .overlay(
                 Capsule().strokeBorder(
                     AngularGradient(colors: [Nightglass.accent, Nightglass.claude, Color(hex: 0xFFD166), Nightglass.accent],
-                                    center: .center, angle: .degrees(shimmer ? 360 : 0)),
+                                    center: .center, angle: .degrees(spin)),
                     lineWidth: 1.2)
             )
             .scaleEffect(isHovering ? 1.05 : 1)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .onHover { isHovering = $0 }
+        .onHover { hovering in
+            isHovering = hovering
+            if hovering { turnOnce() }
+        }
         .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isHovering)
         .animation(.spring(response: 0.4, dampingFraction: 0.7), value: play.level)
         .help("Level \(play.level) \(play.levelTitle) · \(play.currentStreak)-day streak. Open Play.")
-        .onAppear { startShimmer() }
-        .onChange(of: activeState) { startShimmer() }
-        .onChange(of: Energy.shared.allowsDecoration(in: activeState)) { startShimmer() }
+        .onChange(of: play.level) { turnOnce() }
     }
 
-    /// The glow around the chip turns only while you're using this window,
-    /// so it doesn't use battery while Vela is in the background.
-    private func startShimmer() {
-        var still = Transaction()
-        still.disablesAnimations = true
-        withTransaction(still) { shimmer = false }
+    /// One turn of the border. It used to turn nonstop, which made macOS
+    /// redraw the whole window 60–120 times a second while you used Vela:
+    /// that kept the processor busy and the fans running.
+    private func turnOnce() {
         guard Energy.shared.allowsDecoration(in: activeState) else { return }
-        withAnimation(.linear(duration: 6).repeatForever(autoreverses: false)) { shimmer = true }
+        withAnimation(.easeInOut(duration: 1.2)) { spin += 360 }
     }
 }
 
