@@ -4,6 +4,16 @@
     <title>Vela</title>
     <description>Updates for the Vela browser</description>
     <item>
+      <title>Vela 1.0-beta.51</title>
+      <pubDate>Sun, 06 Dec 2026 22:13:30 GMT</pubDate>
+      <sparkle:version>51</sparkle:version>
+      <sparkle:shortVersionString>1.0-beta.51</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;p&gt;A beta build with the newest changes.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Pip holds still unless something happens (#54)&lt;/li&gt;&lt;/ul&gt;</description>
+      <enclosure url="https://github.com/mlovelace112-maker/VelaBrowser/releases/download/v1.0-beta.51/Vela-1.0-beta.51.zip" sparkle:edSignature="pNREFmijR0tagQvlWTPdzv9GBloN6jS8Ut1z7NcngvD+HAhyYM988iDbBrtiRrlLUV6honWDrxeiMG9ds2SlDg==" length="13564529" type="application/octet-stream" />
+    </item>
+    <item>
       <title>Vela 1.0-beta.50</title>
       <pubDate>Sun, 06 Dec 2026 21:52:20 GMT</pubDate>
       <sparkle:version>50</sparkle:version>
@@ -291,16 +301,6 @@
       <sparkle:channel>beta</sparkle:channel>
       <description>&lt;p&gt;A beta build with the newest changes.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Keep the Claude panel within its width&lt;/li&gt;&lt;li&gt;Fix sidebar cut off on the left, and a 2FA site-matching bug&lt;/li&gt;&lt;/ul&gt;</description>
       <enclosure url="https://github.com/mlovelace112-maker/VelaBrowser/releases/download/v1.0-beta.15/Vela-1.0-beta.15.zip" sparkle:edSignature="oWu9+ruITcbqZAtZwvlra2m3Is38PHYqnJY2bFevq1bp/SQyuz2htyanckg8JXBJpD3OGGNH2QYgNIgHTvrsAA==" length="7085690" type="application/octet-stream" />
-    </item>
-    <item>
-      <title>Vela 1.0-beta.14</title>
-      <pubDate>Thu, 19 Nov 2026 20:19:32 GMT</pubDate>
-      <sparkle:version>14</sparkle:version>
-      <sparkle:shortVersionString>1.0-beta.14</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <description>&lt;p&gt;A beta build with the newest changes.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Add translate, full-page screenshots and a reading list&lt;/li&gt;&lt;/ul&gt;</description>
-      <enclosure url="https://github.com/mlovelace112-maker/VelaBrowser/releases/download/v1.0-beta.14/Vela-1.0-beta.14.zip" sparkle:edSignature="kGV25uBh9tVFQQ7d6nu3rRM9BmfCwYu048vpJuG3c0Lhxj8uuw+bNVl1PNvy01DhLOR+14Rl8FmCcLWLe5lgDg==" length="7071593" type="application/octet-stream" />
     </item>
   </channel>
 </rss>
