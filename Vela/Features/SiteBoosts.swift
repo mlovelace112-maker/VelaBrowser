@@ -243,8 +243,15 @@ extension BrowserStore {
     func applyBoost(_ boost: SiteBoost) {
         SiteBoosts.shared.save(boost)
         let css = boost.css
+        // Open pages restyle right away. The script new pages get is rebuilt
+        // once you stop changing things, not on every slider step for every tab.
+        boostScriptsTask?.cancel()
+        boostScriptsTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled, let self else { return }
+            for tab in self.tabs { tab.installScripts(for: self.privacy) }
+        }
         for tab in tabs {
-            tab.installScripts(for: privacy)
             guard let url = tab.url, !tab.isAsleep else { continue }
             let site = BrowserStore.siteName(url)
             guard site == boost.site || site.hasSuffix("." + boost.site) else { continue }

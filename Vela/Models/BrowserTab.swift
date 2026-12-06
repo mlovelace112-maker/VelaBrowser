@@ -543,26 +543,38 @@ final class BrowserTab: Identifiable {
     }
 
     /// Copies the web view's current state into our observable properties.
+    ///
+    /// This runs many times while a page loads (every progress step). Each
+    /// value is only set when it actually changed: setting it, even to the
+    /// same value, makes the tab bar and toolbar redraw.
     private func syncFromWebView() {
-        isUsingCamera = webView.cameraCaptureState != .none
-        isUsingMicrophone = webView.microphoneCaptureState != .none
-        isLoading = webView.isLoading
-        progress = webView.estimatedProgress
+        setIfChanged(\.isUsingCamera, webView.cameraCaptureState != .none)
+        setIfChanged(\.isUsingMicrophone, webView.microphoneCaptureState != .none)
+        setIfChanged(\.isLoading, webView.isLoading)
+        // Progress moves in small steps; the bar can't show less than 1%.
+        let newProgress = webView.estimatedProgress
+        if abs(newProgress - progress) >= 0.01 || newProgress == 1 || newProgress == 0 {
+            setIfChanged(\.progress, newProgress)
+        }
         // A sleeping tab keeps showing the page it had, not the empty page.
         guard !isAsleep else { return }
-        if let current = webView.url { url = current }
+        if let current = webView.url { setIfChanged(\.url, current) }
         let pageTitle = webView.title ?? ""
         if let mediaSearch {
-            title = mediaSearch.title
+            setIfChanged(\.title, mediaSearch.title)
         } else if !pageTitle.isEmpty {
-            title = pageTitle
+            setIfChanged(\.title, pageTitle)
         } else if let url {
-            title = BrowserStore.siteName(url)
+            setIfChanged(\.title, BrowserStore.siteName(url))
         }
-        canGoBack = webView.canGoBack
+        setIfChanged(\.canGoBack, webView.canGoBack)
         // The empty page a tab slept on stays in its history after it wakes.
         // It isn't a real page, so Forward doesn't count it.
-        canGoForward = webView.canGoForward && webView.backForwardList.forwardItem?.url.scheme != "about"
+        setIfChanged(\.canGoForward, webView.canGoForward && webView.backForwardList.forwardItem?.url.scheme != "about")
+    }
+
+    private func setIfChanged<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<BrowserTab, Value>, _ value: Value) {
+        if self[keyPath: keyPath] != value { self[keyPath: keyPath] = value }
     }
 }
 
