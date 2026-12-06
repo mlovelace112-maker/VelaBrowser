@@ -8,10 +8,15 @@ import SwiftUI
 /// focus quests, looks worried when a page won't load, and falls asleep when
 /// you step away or Vela puts tabs to sleep. Click Pip for a little hello.
 ///
-/// Pip is drawn with `Canvas` (shapes, no images), and `TimelineView`
-/// redraws it about 8 times a second (4 on battery) so it can breathe and
-/// blink, only while Vela's window is the one you're using and can be seen.
-/// Battery saver and Low Power Mode stop it (see App/Energy.swift).
+/// Pip is drawn with `Canvas` (shapes, no images). Pip sits still most of
+/// the time and only moves for a few seconds when something happens (a
+/// tracker munched, a badge, a mood change, or your pointer over Pip).
+/// Each moving frame makes SwiftUI lay out the whole window again, so a Pip
+/// that breathed nonstop kept the Mac's processor busy (measured Dec 6:
+/// about 45% of the main thread). While still, Pip redraws every 30 seconds
+/// so it can notice when you step away. Moving is also limited to the window
+/// you're using, and Battery saver and Low Power Mode stop it (see
+/// App/Energy.swift).
 struct PetView: View {
     @Environment(BrowserStore.self) private var store
     /// Whether this window is the one you're using. Pip rests (no redrawing)
@@ -19,12 +24,17 @@ struct PetView: View {
     @Environment(\.controlActiveState) private var activeState
     var size: CGFloat = 30
     private var play: Play { Play.shared }
+    /// Pip moves until this time, then holds still.
+    @State private var livelyUntil = Date.distantPast
+    @State private var hovering = false
+
+    private var lively: Bool {
+        (hovering || Date() < livelyUntil) && Energy.shared.allowsDecoration(in: activeState)
+    }
 
     var body: some View {
-        // The mood is worked out on every frame, so Pip notices when you
-        // step away even if nothing else in the window changes.
-        TimelineView(.animation(minimumInterval: Energy.shared.frameInterval(normal: 8),
-                                paused: !Energy.shared.allowsDecoration(in: activeState))) { timeline in
+        let lively = lively
+        TimelineView(.animation(minimumInterval: lively ? Energy.shared.frameInterval(normal: 8) : 30)) { timeline in
             let mood = currentMood
             let event = play.petEvent
             Canvas { context, canvasSize in
@@ -34,6 +44,21 @@ struct PetView: View {
             .accessibilityLabel("Pip, your Vela pet, is \(mood.description)")
         }
         .frame(width: size, height: size)
+        .onHover { hovering = $0 }
+        .onChange(of: play.petEvent) { liven(for: 6) }
+        .onChange(of: currentMood) { liven(for: 3) }
+        .onAppear { liven(for: 3) }
+    }
+
+    /// Lets Pip move for a few seconds, then hold still again.
+    private func liven(for seconds: Double) {
+        let until = Date().addingTimeInterval(seconds)
+        livelyUntil = until
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(seconds))
+            // Changing the date makes SwiftUI look at `lively` again, so Pip stops.
+            if livelyUntil == until { livelyUntil = .distantPast }
+        }
     }
 
     private var currentMood: PipMood {
