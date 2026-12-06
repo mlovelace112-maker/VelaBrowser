@@ -20,14 +20,12 @@ extension BrowserTab {
     /// Finds out what language the page is in. Sets `pageLanguage` only when
     /// it's different from yours and your Mac can translate it, which is what
     /// makes the Translate button appear.
-    func detectLanguage() async {
+    /// `declared` is the page's own language tag; `sample` is its title and
+    /// first words (read once in `readPageText(of:)`).
+    func detectLanguage(declared: String, sample: String) async {
         pageLanguage = nil
         translation = .none
-        let body = """
-        const text = (document.body ? document.body.innerText : '').slice(0, 1500);
-        return [document.documentElement.lang || '', (document.title || '') + ' ' + text];
-        """
-        guard let result = try? await runScript(body, arguments: [:]) as? [String], result.count == 2 else { return }
+        let result = [declared, sample]
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(result[1])
         var code = recognizer.dominantLanguage?.rawValue

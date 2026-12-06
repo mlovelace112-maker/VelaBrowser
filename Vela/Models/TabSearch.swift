@@ -110,17 +110,25 @@ enum TabSearch {
 }
 
 extension BrowserStore {
-    /// Copies a tab's page text into the in-memory tab search index.
-    func indexTab(_ tab: BrowserTab) {
+    /// After a page loads: reads its words once and hands them to tab
+    /// search, Page Memory (PageMemory.swift) and the Translate button
+    /// (PageTools.swift).
+    func readPageText(of tab: BrowserTab) {
         guard let url = tab.url, ["http", "https", "file"].contains(url.scheme?.lowercased() ?? "") else { return }
         Task {
             let script = """
-            if (document.querySelector('input[type=password]')) return null;
-            return (document.body ? document.body.innerText : '').slice(0, \(TabIndex.textLimit * 2));
+            const text = (document.body ? document.body.innerText : '').slice(0, \(TabIndex.textLimit * 2));
+            return [document.querySelector('input[type=password]') ? '1' : '', document.documentElement.lang || '', document.title || '', text];
             """
-            guard let text = try? await tab.runScript(script, arguments: [:]) as? String,
+            guard let parts = try? await tab.runScript(script, arguments: [:]) as? [String], parts.count == 4,
                   tab.url == url else { return }
-            tabIndex.store(text, url: url, for: tab.id)
+            let hasPassword = !parts[0].isEmpty
+            let text = parts[3]
+            if !hasPassword {
+                tabIndex.store(text, url: url, for: tab.id)
+                rememberPage(in: tab, url: url, text: String(text.prefix(12_000)))
+            }
+            await tab.detectLanguage(declared: parts[1], sample: parts[2] + " " + String(text.prefix(1_500)))
         }
     }
 }

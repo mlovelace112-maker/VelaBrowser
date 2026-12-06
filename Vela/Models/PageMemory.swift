@@ -155,18 +155,12 @@ final class PageMemory {
 
 extension BrowserStore {
     /// After a page finishes loading: remember its words (see PageMemory).
-    func rememberPage(in tab: BrowserTab) {
+    /// The words come from `readPageText(of:)` (TabSearch.swift), which
+    /// skips pages with a password box.
+    func rememberPage(in tab: BrowserTab, url: URL, text: String) {
         guard pageMemory.isEnabled, !tab.isPrivate, shieldsUp(for: tab),
               container(for: tab)?.name.lowercased() != "banking",
-              let url = tab.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
-        Task {
-            let script = """
-            if (document.querySelector('input[type=password]')) return null;
-            return (document.body ? document.body.innerText : '').slice(0, 12000);
-            """
-            guard let text = try? await tab.runScript(script, arguments: [:]) as? String,
-                  tab.url == url else { return }
-            pageMemory.remember(url: url, title: tab.title, text: text)
-        }
+              ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
+        pageMemory.remember(url: url, title: tab.title, text: text)
     }
 }

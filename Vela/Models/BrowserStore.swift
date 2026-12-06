@@ -61,6 +61,8 @@ final class BrowserStore {
     @ObservationIgnored private var waitingLinks: [URL] = []
     @ObservationIgnored private var historySaveTask: Task<Void, Never>?
     @ObservationIgnored private var lastSavedSession: Data?
+    /// Site Boosts editor: rebuilds tab scripts once edits pause (SiteBoosts.swift).
+    @ObservationIgnored var boostScriptsTask: Task<Void, Never>?
     var bookmarks: [Bookmark] = []
     var history: [HistoryEntry] = []
     /// Pages saved to read later. See PageTools.swift.
@@ -369,8 +371,10 @@ final class BrowserStore {
         tab.onFinishLoading = { [weak self, weak tab] in
             guard let self, let tab else { return }
             self.recordVisit(tab)
-            self.rememberPage(in: tab)
-            self.indexTab(tab)
+            // Read the page's words once and share them (Page Memory, tab
+            // search, the Translate button). Reading them makes the page lay
+            // itself out, so doing it three times slowed every page load.
+            self.readPageText(of: tab)
             self.restoreHighlights(in: tab)
             self.extensions.tabChanged(tab)
             if tab.id == self.selectedTabID { Handoff.shared.update(for: tab) }
@@ -380,7 +384,6 @@ final class BrowserStore {
                     if tab.id == self.selectedTabID { tab.capturePreview() }
                 }
             }
-            Task { await tab.detectLanguage() }
             if tab.pendingCode != nil { Task { await self.fillPendingCode(in: tab) } }
         }
         (tab.webView as? VelaWebView)?.onTextAction = { [weak self, weak tab] action in
