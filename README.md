@@ -123,6 +123,7 @@ If a step fails, make the same change by hand in the repo's **Settings**: Code s
 | Feature | How to use it |
 |---|---|
 | **Session restore** | Vela reopens the tabs (and tab groups) you had when you quit. They load when you click them, so even 50 tabs open instantly. Private tabs are never saved. Turn it off in Settings ▸ General ▸ Tabs. |
+| **Lean mode** | A lighter Vela for battery: solid colors instead of frosted glass, no animations, no Pip, no New Tab photo or tab previews, and tabs sleep after 5 minutes. On by default while the Mac is unplugged; also turns on by itself at 30% battery or in Low Power Mode. A leaf in the toolbar shows it's on. Settings ▸ Appearance ▸ Lean mode chooses Off / On battery / Always and lets you keep the glass, the photo or Pip. |
 | **Tab sleeping** | Tabs you haven't looked at for 30 minutes (change it in Settings ▸ General ▸ Tabs) unload to save memory and battery, and fade a little in the tab strip. Click one and it loads again. Pinned tabs, and tabs playing sound or using the camera, stay awake. Tabs ▸ **Put Other Tabs to Sleep** does it now. |
 | **Picture in picture** | **⌥⌘V** (or ••• ▸ Picture in Picture) pops the page's video into a small floating window that stays on top while you use other tabs and apps. Press it again to put it back. |
 

@@ -294,14 +294,9 @@ struct AppearanceSettingsTab: View {
                         .frame(width: 200)
                 }
                 Toggle("Animations", isOn: $appearance.settings.animationsEnabled)
-                Toggle(isOn: Binding(
-                    get: { appearance.settings.batterySaver ?? false },
-                    set: { appearance.settings.batterySaver = $0 }
-                )) {
-                    Text("Battery saver")
-                    Text("Stops the moving backgrounds, glows and Pip while your Mac is unplugged. Vela always slows them down on battery and pauses them when you're in another app.")
-                }
             }
+
+            LeanModeSettingsSection()
 
             CustomBackgroundSection()
 
@@ -432,5 +427,83 @@ private struct TabPreviewToggle: View {
 
     var body: some View {
         Toggle("Show a preview when hovering over a tab", isOn: $showsPreviews)
+    }
+}
+
+/// Settings ▸ Appearance ▸ Lean mode: one choice for when Vela drops its
+/// costly looks, plus switches to keep the parts you like. Replaces the
+/// Battery saver switch. The rules live in App/Energy.swift.
+struct LeanModeSettingsSection: View {
+    private var appearance: Appearance { .shared }
+
+    var body: some View {
+        @Bindable var appearance = appearance
+        Section {
+            Picker(selection: Binding(
+                get: { appearance.settings.lean },
+                set: { appearance.settings.leanMode = $0 }
+            )) {
+                ForEach(LeanMode.allCases, id: \.self) { Text($0.title).tag($0) }
+            } label: {
+                Text("Lean mode")
+                Text("A lighter Vela that uses less battery and memory. A leaf in the toolbar shows when it's on. It also turns on by itself when your battery is at 30% or less, or macOS Low Power Mode is on.")
+            }
+            .pickerStyle(.segmented)
+
+            LabeledContent("While it's on") {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("• Animations, glows and moving backgrounds stop")
+                    Text("• Hovering a tab shows no page picture")
+                    Text("• Tabs you leave alone sleep after 5 minutes")
+                }
+                .font(.system(size: 12))
+                .foregroundStyle(Nightglass.secondaryText)
+            }
+
+            Toggle(isOn: keep(\.leanKeepsGlass)) {
+                Text("Keep frosted glass")
+                Text("The blur behind the toolbar and panels. It costs the most: macOS redraws what's behind the window whenever it changes.")
+            }
+            Toggle(isOn: keep(\.leanKeepsNewTabPhoto)) {
+                Text("Keep New Tab photo")
+                Text("Each photo is downloaded and held in memory.")
+            }
+            Toggle(isOn: keep(\.leanKeepsPip)) {
+                Text("Keep Pip")
+                Text("Pip stays in the toolbar, holding still.")
+            }
+        } header: {
+            Text("Lean mode")
+        }
+        .toggleStyle(.switch)
+        .tint(Nightglass.accent)
+    }
+
+    private func keep(_ keyPath: WritableKeyPath<AppearanceSettings, Bool?>) -> Binding<Bool> {
+        Binding(
+            get: { appearance.settings[keyPath: keyPath] ?? false },
+            set: { appearance.settings[keyPath: keyPath] = $0 }
+        )
+    }
+}
+
+/// The leaf in the toolbar while Lean mode is on. Click it for the setting.
+struct LeanModeIndicator: View {
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        if Energy.shared.isLean {
+            Button { openSettings(.appearance) } label: {
+                Image(systemName: "leaf.fill")
+                    .foregroundStyle(Color(hex: 0x5BD68A))
+            }
+            .buttonStyle(IconButtonStyle())
+            .help(Energy.shared.lowPowerMode
+                  ? "Lean mode is on because macOS Low Power Mode is on. Click for Lean mode settings."
+                  : Energy.shared.batteryIsLow
+                  ? "Lean mode is on because your battery is low. Click for Lean mode settings."
+                  : "Lean mode is on: Vela is saving battery. Click for Lean mode settings.")
+            .transition(.scale.combined(with: .opacity))
+        }
     }
 }

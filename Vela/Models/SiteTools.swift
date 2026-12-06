@@ -330,7 +330,7 @@ extension BrowserStore {
     /// load again (still signed in) the next time you open the panel.
     func releaseHiddenWebPanels() {
         guard !isWebPanelVisible, !panelWebViews.isEmpty, tabSleepMinutes > 0 else { return }
-        let minutes = Energy.shared.onBattery ? max(5, tabSleepMinutes / 2) : tabSleepMinutes
+        let minutes = Energy.shared.tabSleepMinutes(chosen: tabSleepMinutes)
         guard Date().timeIntervalSince(webPanelsHiddenAt) >= Double(minutes) * 60 else { return }
         for webView in panelWebViews.values { webView.stopLoading() }
         panelWebViews = [:]
